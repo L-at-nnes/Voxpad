@@ -1084,7 +1084,12 @@ mod tests {
         assert!(total_frames > 0, "decoded wav has zero frames");
         let samples = Arc::new(samples);
 
-        let device = devices::default_output_device().expect("no default output device on this machine");
+        // CI runners have no audio hardware: skip instead of failing.
+        let Some(device) = devices::default_output_device() else {
+            eprintln!("skipping: no default output device on this machine");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        };
         let control = Arc::new(PlaybackControl::new(1.0, 1.0));
         let (tx, rx) = sync_channel::<EngineEvent>(16);
 
