@@ -1,21 +1,15 @@
 [package]
 name = "voxpad"
 version = "0.3.4"
-description = "A crossplatform soundboard"
+description = "A fast, local soundboard for voice chat"
 edition = "2021"
 rust-version = "1.77"
 
 [lib]
 name = "voxpad_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
-
-[build-dependencies]
-tauri-build = { version = "2", features = [] }
+crate-type = ["rlib"]
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset", "devtools"] }
-tauri-plugin-dialog = "2"
-tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_repr = "0.1"
@@ -49,9 +43,6 @@ winreg = "0.52"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["allow-unsafe-code"] }
-
-[dev-dependencies]
-tauri = { version = "2", features = ["test"] }
 
 [profile.release]
 panic = "abort"

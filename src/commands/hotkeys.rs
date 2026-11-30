@@ -1,8 +1,8 @@
-use crate::hotkeys::manager::HotkeyManager;
-use std::sync::Arc;
-use tauri::State;
+use crate::ctx::Ctx;
 
-#[tauri::command]
-pub fn request_hotkey(manager: State<Arc<HotkeyManager>>, state: bool) {
-    manager.should_notify(state);
+/// Starts or cancels the capture of a new key chord.
+pub fn request_hotkey(ctx: &Ctx, capture: bool) {
+    if let Some(manager) = ctx.hotkeys() {
+        manager.should_notify(capture);
+    }
 }

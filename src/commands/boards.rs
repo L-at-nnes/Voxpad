@@ -4,8 +4,7 @@ use crate::models::{Data, SortMode, Sound, Tab};
 use crate::state::AppState;
 use crate::{hotkeys, metadata};
 use std::path::{Path, PathBuf};
-use tauri::{Manager, State};
-use tauri_plugin_dialog::DialogExt;
+use crate::ctx::Ctx;
 
 /// Case-insensitive ASCII less-than for alphabetical sorting — symbols keep their natural
 /// position before letters; letters compare regardless of case. Mirrors `Helpers::iLess`.
@@ -125,22 +124,13 @@ fn persist(state: &AppState) {
     state.persist();
 }
 
-#[tauri::command]
-pub fn get_tabs(state: State<AppState>) -> Vec<Tab> {
+pub fn get_tabs(state: &AppState) -> Vec<Tab> {
     state.data_lock().tabs.clone()
 }
 
 /// Creates a board; its cover (if any) is converted to a banner + thumbnail first. An image that
 /// can't be read just leaves the board on its generated gradient.
-#[tauri::command]
-pub async fn create_tab(app: tauri::AppHandle, name: String, cover: String) -> Result<Option<Tab>, ()> {
-    // decoding and resizing a big picture is CPU work: keep it off the async runtime
-    Ok(tauri::async_runtime::spawn_blocking(move || create_tab_with_cover(&app.state::<AppState>(), name, cover))
-        .await
-        .unwrap_or(None))
-}
-
-fn create_tab_with_cover(state: &AppState, name: String, cover: String) -> Option<Tab> {
+pub fn create_tab_with_cover(state: &AppState, name: String, cover: String) -> Option<Tab> {
     let mut data = state.data_lock();
     // `tabs.len()` would collide with an existing id once any board has ever been deleted (ids
     // aren't renumbered on delete, so len() under-counts). Basing the new id on the current max
@@ -179,53 +169,44 @@ fn reorder_tabs_by_ids(tabs: &mut Vec<Tab>, order: &[u32]) {
 }
 
 /// Stores the order of the soundboards in the left rail. Returns every board in its new order.
-#[tauri::command]
-pub fn reorder_tabs(state: State<AppState>, order: Vec<u32>) -> Vec<Tab> {
+pub fn reorder_tabs(state: &AppState, order: Vec<u32>) -> Vec<Tab> {
     let mut data = state.data_lock();
     reorder_tabs_by_ids(&mut data.tabs, &order);
     let result = data.tabs.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     result
 }
 
 /// Sets (or, with an empty path, removes) a board's cover. `None` if the image can't be read.
-#[tauri::command]
-pub async fn set_tab_cover(app: tauri::AppHandle, id: u32, cover: String) -> Result<Option<Tab>, ()> {
-    Ok(tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let mut tab = state.data_lock().tabs.iter().find(|t| t.id == id)?.clone();
-        if !crate::covers::set_cover(&mut tab, &cover) {
-            return None;
-        }
-        let mut data = state.data_lock();
-        // the board may have been deleted while the image was being converted
-        let stored = data.tabs.iter_mut().find(|t| t.id == id)?;
-        stored.cover = tab.cover.clone();
-        stored.cover_thumb = tab.cover_thumb.clone();
-        let result = stored.clone();
-        drop(data);
-        persist(&state);
-        Some(result)
-    })
-    .await
-    .unwrap_or(None))
+pub fn set_tab_cover(state: &AppState, id: u32, cover: &str) -> Option<Tab> {
+    let mut tab = state.data_lock().tabs.iter().find(|t| t.id == id)?.clone();
+    if !crate::covers::set_cover(&mut tab, cover) {
+        return None;
+    }
+    let mut data = state.data_lock();
+    // the board may have been deleted while the image was being converted
+    let stored = data.tabs.iter_mut().find(|t| t.id == id)?;
+    stored.cover = tab.cover.clone();
+    stored.cover_thumb = tab.cover_thumb.clone();
+    let result = stored.clone();
+    drop(data);
+    persist(state);
+    Some(result)
 }
 
-#[tauri::command]
-pub fn set_tab_zoom(state: State<AppState>, id: u32, zoom: Option<i32>) -> Option<Tab> {
+pub fn set_tab_zoom(state: &AppState, id: u32, zoom: Option<i32>) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.zoom = zoom;
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
 pub fn set_tab_view_mode(
-    state: State<AppState>,
+    state: &AppState,
     id: u32,
     view_mode: Option<crate::models::TabViewMode>,
 ) -> Option<Tab> {
@@ -234,165 +215,57 @@ pub fn set_tab_view_mode(
     tab.view_mode = view_mode;
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
-pub async fn pick_image(app: tauri::AppHandle) -> Option<String> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.dialog()
-        .file()
-        .add_filter("Image", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
-        .pick_file(move |f| {
-            let _ = tx.send(f);
-        });
-    let picked = rx.recv().ok().flatten()?;
-    Some(picked.into_path().ok()?.to_string_lossy().replace('\\', "/"))
+/// Writes the result of an import back into the library and starts the loudness analysis.
+fn commit_import(ctx: &Ctx, id: u32, mut tab_clone: Tab, paths: &[String]) -> Tab {
+    let state = ctx.state();
+    add_sounds_from_paths(state, &mut tab_clone, paths);
+    let mut data = state.data_lock();
+    if let Some(tab) = data.tabs.iter_mut().find(|t| t.id == id) {
+        *tab = tab_clone.clone();
+    }
+    drop(data);
+    persist(state);
+    spawn_normalization_backfill(ctx.clone());
+    tab_clone
 }
 
-#[tauri::command]
-pub async fn import_folder(app: tauri::AppHandle, id: u32) -> Result<Option<Tab>, ()> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.dialog().file().pick_folder(move |f| {
-        let _ = tx.send(f);
-    });
-    let Some(folder) = rx.recv().ok().flatten() else {
-        return Ok(None);
-    };
-    let Ok(folder_path) = folder.into_path() else {
-        return Ok(None);
-    };
+fn tab_snapshot(state: &AppState, id: u32) -> Option<Tab> {
+    state.data_lock().tabs.iter().find(|t| t.id == id).cloned()
+}
 
-    // The folder walk, per-file hashing and copying are all blocking filesystem work — running
-    // them inline in this async command would tie up an async-runtime worker for as long as the
-    // import takes, potentially stalling other concurrent IPC calls. spawn_blocking moves all of
-    // it onto a dedicated blocking-pool thread instead.
-    let app_for_blocking = app.clone();
-    let tab_clone = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_for_blocking.state::<AppState>();
-
-        let mut paths = Vec::new();
-        for entry in walk_files(&folder_path) {
-            paths.push(entry.to_string_lossy().to_string());
-        }
-
-        let mut data = state.data_lock();
-        let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
-        let mut tab_clone = tab.clone();
-        drop(data);
-
-        let folder_path_str = folder_path.to_string_lossy().replace('\\', "/");
-        if !tab_clone.imported_folders.iter().any(|f| f == &folder_path_str) {
-            tab_clone.imported_folders.push(folder_path_str);
-        }
-
-        add_sounds_from_paths(&state, &mut tab_clone, &paths);
-
-        let mut data = state.data_lock();
-        if let Some(tab) = data.tabs.iter_mut().find(|t| t.id == id) {
-            *tab = tab_clone.clone();
-        }
-        drop(data);
-        persist(&state);
-
-        Some(tab_clone)
-    })
-    .await
-    .unwrap_or(None);
-
-    if tab_clone.is_some() {
-        spawn_normalization_backfill(app);
+/// Imports every supported audio file found under `folder` and remembers the folder so
+/// "Refresh" can re-scan it later. Blocking: hashing and copying files takes a while.
+pub fn import_folder(ctx: &Ctx, id: u32, folder: &Path) -> Option<Tab> {
+    let mut tab_clone = tab_snapshot(ctx.state(), id)?;
+    let paths: Vec<String> = walk_files(folder).iter().map(|p| p.to_string_lossy().to_string()).collect();
+    let folder_path_str = folder.to_string_lossy().replace('\\', "/");
+    if !tab_clone.imported_folders.iter().any(|f| f == &folder_path_str) {
+        tab_clone.imported_folders.push(folder_path_str);
     }
-
-    Ok(tab_clone)
+    Some(commit_import(ctx, id, tab_clone, &paths))
 }
 
 /// Re-scans every folder previously imported into this tab (via `import_folder`) and adds
 /// only files not already present, using the same content-hash dedup as a fresh import.
-#[tauri::command]
-pub async fn refresh_imported_folders(app: tauri::AppHandle, id: u32) -> Result<Option<Tab>, ()> {
-    // See import_folder: the walk/hash/copy work is blocking filesystem I/O and must not run
-    // directly on the async runtime.
-    let app_for_blocking = app.clone();
-    let tab_clone = tauri::async_runtime::spawn_blocking(move || {
-        let state = app_for_blocking.state::<AppState>();
-        let mut data = state.data_lock();
-        let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
-        let mut tab_clone = tab.clone();
-        drop(data);
-
-        let mut paths = Vec::new();
-        for folder in &tab_clone.imported_folders {
-            for entry in walk_files(Path::new(folder)) {
-                paths.push(entry.to_string_lossy().to_string());
-            }
+pub fn refresh_imported_folders(ctx: &Ctx, id: u32) -> Option<Tab> {
+    let tab_clone = tab_snapshot(ctx.state(), id)?;
+    let mut paths = Vec::new();
+    for folder in &tab_clone.imported_folders {
+        for entry in walk_files(Path::new(folder)) {
+            paths.push(entry.to_string_lossy().to_string());
         }
-
-        add_sounds_from_paths(&state, &mut tab_clone, &paths);
-
-        let mut data = state.data_lock();
-        if let Some(tab) = data.tabs.iter_mut().find(|t| t.id == id) {
-            *tab = tab_clone.clone();
-        }
-        drop(data);
-        persist(&state);
-
-        Some(tab_clone)
-    })
-    .await
-    .unwrap_or(None);
-
-    if tab_clone.is_some() {
-        spawn_normalization_backfill(app);
     }
-
-    Ok(tab_clone)
+    Some(commit_import(ctx, id, tab_clone, &paths))
 }
 
-#[tauri::command]
-pub async fn import_files(app: tauri::AppHandle, id: u32) -> Result<Option<Tab>, ()> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    app.dialog()
-        .file()
-        .add_filter("Audio", &["mp3", "wav", "flac"])
-        .pick_files(move |f| {
-            let _ = tx.send(f);
-        });
-    let Some(files) = rx.recv().ok().flatten() else {
-        return Ok(None);
-    };
-
-    let paths: Vec<String> = files
-        .into_iter()
-        .filter_map(|f| f.into_path().ok())
-        .map(|p| p.to_string_lossy().to_string())
-        .collect();
-
-    // See import_folder: hashing/copying the picked files is blocking I/O and must not run
-    // directly on the async runtime.
-    let tab_clone = tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<AppState>();
-        let mut data = state.data_lock();
-        let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
-        let mut tab_clone = tab.clone();
-        drop(data);
-
-        add_sounds_from_paths(&state, &mut tab_clone, &paths);
-
-        let mut data = state.data_lock();
-        if let Some(tab) = data.tabs.iter_mut().find(|t| t.id == id) {
-            *tab = tab_clone.clone();
-        }
-        drop(data);
-        persist(&state);
-
-        Some(tab_clone)
-    })
-    .await
-    .unwrap_or(None);
-
-    Ok(tab_clone)
+/// Imports individual files (unsupported extensions are skipped by `add_sounds_from_paths`).
+pub fn import_files(ctx: &Ctx, id: u32, paths: &[String]) -> Option<Tab> {
+    let tab_clone = tab_snapshot(ctx.state(), id)?;
+    Some(commit_import(ctx, id, tab_clone, paths))
 }
 
 /// Iterative (not recursive) so an unusually deep tree can't blow the stack, and tracks visited
@@ -419,19 +292,17 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-#[tauri::command]
-pub fn remove_tab(state: State<AppState>, id: u32) -> Vec<Tab> {
+pub fn remove_tab(state: &AppState, id: u32) -> Vec<Tab> {
     let mut data = state.data_lock();
     data.tabs.retain(|t| t.id != id);
     let result = data.tabs.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     crate::covers::remove_all(id);
     result
 }
 
-#[tauri::command]
-pub fn set_sort_mode(state: State<AppState>, id: u32, sort_mode: SortMode) -> Option<Tab> {
+pub fn set_sort_mode(state: &AppState, id: u32, sort_mode: SortMode) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.sort_mode = sort_mode;
@@ -441,12 +312,11 @@ pub fn set_sort_mode(state: State<AppState>, id: u32, sort_mode: SortMode) -> Op
     sort_sounds(&mut tab.sounds, sort_mode);
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
-pub fn delete_sound(state: State<AppState>, id: u32) -> bool {
+pub fn delete_sound(state: &AppState, id: u32) -> bool {
     let mut data = state.data_lock();
     let to_trash = state.settings_lock().delete_to_trash;
     for tab in data.tabs.iter_mut() {
@@ -476,7 +346,7 @@ pub fn delete_sound(state: State<AppState>, id: u32) -> bool {
             }
             tab.sounds.remove(pos);
             drop(data);
-            persist(&state);
+            persist(state);
             return true;
         }
     }
@@ -508,13 +378,12 @@ fn move_to_app_trash(path: &Path) -> std::io::Result<()> {
     std::fs::rename(path, &dest)
 }
 
-#[tauri::command]
 pub fn set_custom_local_volume(
-    state: State<AppState>,
-    engine: State<std::sync::Arc<crate::audio::engine::AudioEngine>>,
+    ctx: &Ctx,
     id: u32,
     local_volume: Option<i32>,
 ) -> Option<Sound> {
+    let state = ctx.state();
     let mut data = state.data_lock();
     let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
     sound.local_volume = local_volume;
@@ -523,18 +392,19 @@ pub fn set_custom_local_volume(
     drop(data);
 
     let factor = crate::audio::engine::AudioEngine::volume_factor(&result, &settings);
-    engine.set_local_volume_for_sound(id, factor);
-    persist(&state);
+    if let Some(engine) = ctx.engine() {
+        engine.set_local_volume_for_sound(id, factor);
+    }
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
 pub fn set_custom_remote_volume(
-    state: State<AppState>,
-    engine: State<std::sync::Arc<crate::audio::engine::AudioEngine>>,
+    ctx: &Ctx,
     id: u32,
     remote_volume: Option<i32>,
 ) -> Option<Sound> {
+    let state = ctx.state();
     let mut data = state.data_lock();
     let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
     sound.remote_volume = remote_volume;
@@ -543,18 +413,19 @@ pub fn set_custom_remote_volume(
     drop(data);
 
     let factor = crate::audio::engine::AudioEngine::remote_volume_factor(&result, &settings);
-    engine.set_remote_volume_for_sound(id, factor);
-    persist(&state);
+    if let Some(engine) = ctx.engine() {
+        engine.set_remote_volume_for_sound(id, factor);
+    }
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
 pub fn set_sound_repeat(
-    state: State<AppState>,
-    engine: State<std::sync::Arc<crate::audio::engine::AudioEngine>>,
+    ctx: &Ctx,
     id: u32,
     repeat: Option<bool>,
 ) -> Option<Sound> {
+    let state = ctx.state();
     let mut data = state.data_lock();
     let default_loop = state.settings_lock().default_loop;
     let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
@@ -562,8 +433,10 @@ pub fn set_sound_repeat(
     let result = sound.clone();
     drop(data);
 
-    engine.set_repeat_for_sound(id, repeat.unwrap_or(default_loop));
-    persist(&state);
+    if let Some(engine) = ctx.engine() {
+        engine.set_repeat_for_sound(id, repeat.unwrap_or(default_loop));
+    }
+    persist(state);
     Some(result)
 }
 
@@ -578,44 +451,40 @@ fn normalize_tags(raw: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
-pub fn set_sound_tags(state: State<AppState>, id: u32, tags: Vec<String>) -> Option<Sound> {
+pub fn set_sound_tags(state: &AppState, id: u32, tags: Vec<String>) -> Option<Sound> {
     let mut data = state.data_lock();
     let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
     sound.tags = normalize_tags(tags);
     let result = sound.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
-pub fn create_tag(state: State<AppState>, id: u32, tag: String) -> Option<Tab> {
+pub fn create_tag(state: &AppState, id: u32, tag: String) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.tags.push(tag);
     tab.tags = normalize_tags(std::mem::take(&mut tab.tags));
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
 /// Stores the board's tag order. The caller sends the complete list in its new order.
-#[tauri::command]
-pub fn reorder_tags(state: State<AppState>, id: u32, tags: Vec<String>) -> Option<Tab> {
+pub fn reorder_tags(state: &AppState, id: u32, tags: Vec<String>) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.tags = normalize_tags(tags);
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
 /// Renames a tag on the board and all its sounds. Renaming onto an existing tag merges the two.
-#[tauri::command]
-pub fn rename_tag(state: State<AppState>, id: u32, old: String, new: String) -> Option<Tab> {
+pub fn rename_tag(state: &AppState, id: u32, old: String, new: String) -> Option<Tab> {
     let new = new.trim().to_string();
     if new.is_empty() || new.chars().count() > MAX_TAG_LEN {
         return None;
@@ -632,20 +501,19 @@ pub fn rename_tag(state: State<AppState>, id: u32, old: String, new: String) -> 
     tab.sounds.iter_mut().for_each(|s| rename(&mut s.tags));
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
 /// Removes a tag from the board and from every sound that carries it.
-#[tauri::command]
-pub fn delete_tag(state: State<AppState>, id: u32, tag: String) -> Option<Tab> {
+pub fn delete_tag(state: &AppState, id: u32, tag: String) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.tags.retain(|t| *t != tag);
     tab.sounds.iter_mut().for_each(|s| s.tags.retain(|t| *t != tag));
     let result = tab.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
@@ -863,41 +731,38 @@ fn move_tag_between_boards(
 
 /// Drag a tag onto a soundboard, or right-click it > "Move to": see `move_tag_between_boards`.
 /// Returns every board, or `None` if the request was invalid.
-#[tauri::command]
-pub fn move_tag_to_board(state: State<AppState>, id: u32, tag: String, dest: u32) -> Option<Vec<Tab>> {
+pub fn move_tag_to_board(state: &AppState, id: u32, tag: String, dest: u32) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
     if !move_tag_between_boards(&mut data, id, dest, &tag, &mut |s, to| move_sound_file(s, id, to)) {
         return None;
     }
     let result = data.tabs.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
 /// Right-click a tag > "Turn into a soundboard": see `split_tag_into_board`. Returns every
 /// board (two of them changed), or `None` if the request was invalid.
-#[tauri::command]
-pub fn tag_to_board(state: State<AppState>, id: u32, tag: String, name: String) -> Option<Vec<Tab>> {
+pub fn tag_to_board(state: &AppState, id: u32, tag: String, name: String) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
     split_tag_into_board(&mut data, id, &tag, &name, &mut |s, to| move_sound_file(s, id, to))?;
     let result = data.tabs.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
 /// Right-click a soundboard > "Merge into a soundboard": see `merge_board_into_tag`. Returns
 /// every remaining board, or `None` if the request was invalid.
-#[tauri::command]
-pub fn board_to_tag(state: State<AppState>, id: u32, dest: u32, tag: String) -> Option<Vec<Tab>> {
+pub fn board_to_tag(state: &AppState, id: u32, dest: u32, tag: String) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
     if !merge_board_into_tag(&mut data, id, dest, &tag, &mut |s, to| move_sound_file(s, id, to)) {
         return None;
     }
     let result = data.tabs.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     // the emptied source folder is no longer referenced by anything
     if !result.iter().any(|t| t.id == id) {
         let _ = std::fs::remove_dir(crate::config::sounds_dir(id));
@@ -906,30 +771,27 @@ pub fn board_to_tag(state: State<AppState>, id: u32, dest: u32, tag: String) -> 
     Some(result)
 }
 
-#[tauri::command]
-pub fn set_hotkey(state: State<AppState>, id: u32, hotkeys_list: Vec<i32>) -> Option<Sound> {
+pub fn set_hotkey(state: &AppState, id: u32, hotkeys_list: Vec<i32>) -> Option<Sound> {
     let mut data = state.data_lock();
     let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
     sound.hotkeys = hotkeys_list;
     sound.hotkey_sequence = hotkeys::get_key_sequence(&sound.hotkeys);
     let result = sound.clone();
     drop(data);
-    persist(&state);
+    persist(state);
     Some(result)
 }
 
-#[tauri::command]
-pub fn get_hotkey_sequence(hotkeys_list: Vec<i32>) -> String {
+pub fn hotkey_sequence(hotkeys_list: Vec<i32>) -> String {
     hotkeys::get_key_sequence(&hotkeys_list)
 }
 
 /// Fills in `rms`/`peak` for any sound that hasn't been analyzed yet, needed for loudness
 /// normalization. Runs on a background thread so it never blocks the caller — mirrors
 /// `ensureNormalizationAnalysis` in the old `ui.cpp`.
-fn spawn_normalization_backfill(app: tauri::AppHandle) {
-    use tauri::Manager;
+fn spawn_normalization_backfill(ctx: Ctx) {
     std::thread::spawn(move || {
-        let state = app.state::<AppState>();
+        let state = ctx.state();
         if !state.settings_lock().normalize {
             return;
         }

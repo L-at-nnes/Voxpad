@@ -11,12 +11,10 @@ fn exe_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-#[tauri::command]
 pub fn is_vb_cable_properly_setup() -> bool {
     WinSound::create().map(|w| w.is_vb_cable_properly_setup()).unwrap_or(false)
 }
 
-#[tauri::command]
 pub fn install_vb_cable() -> bool {
     let installer = exe_dir().join("vendor").join("VBCABLE_Setup_x64.exe");
     if !installer.exists() {
@@ -26,7 +24,6 @@ pub fn install_vb_cable() -> bool {
     shell_execute_runas(&installer, &exe_dir())
 }
 
-#[tauri::command]
 pub fn setup_vb_cable(mic_override: Option<String>) -> bool {
     let Some(mut winsound) = WinSound::create() else {
         log::error!("Windows Sound Backend not found");
@@ -36,7 +33,6 @@ pub fn setup_vb_cable(mic_override: Option<String>) -> bool {
     winsound.setup_vb_cable(override_device)
 }
 
-#[tauri::command]
 pub fn get_recording_devices() -> Option<(Vec<RecordingDevice>, Option<RecordingDevice>)> {
     let winsound = WinSound::create()?;
     let devices: Vec<RecordingDevice> = winsound
@@ -52,7 +48,6 @@ pub fn get_recording_devices() -> Option<(Vec<RecordingDevice>, Option<Recording
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "Voxpad";
 
-#[tauri::command]
 pub fn set_launch_on_startup(enabled: bool) {
     use winreg::enums::*;
     use winreg::RegKey;
@@ -72,7 +67,6 @@ pub fn set_launch_on_startup(enabled: bool) {
     }
 }
 
-#[tauri::command]
 pub fn is_launch_on_startup() -> bool {
     use winreg::enums::*;
     use winreg::RegKey;
@@ -83,13 +77,9 @@ pub fn is_launch_on_startup() -> bool {
         .is_ok()
 }
 
-#[tauri::command]
-pub fn restart_as_admin(app: tauri::AppHandle) {
-    if let Ok(exe) = std::env::current_exe() {
-        if shell_execute_runas(&exe, &exe_dir()) {
-            app.exit(0);
-        }
-    }
+/// Relaunches the executable elevated. The caller exits when this returns true.
+pub fn restart_as_admin() -> bool {
+    std::env::current_exe().is_ok_and(|exe| shell_execute_runas(&exe, &exe_dir()))
 }
 
 fn shell_execute_runas(path: &std::path::Path, working_dir: &std::path::Path) -> bool {
