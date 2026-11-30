@@ -4,6 +4,7 @@ mod audio;
 mod commands;
 #[allow(dead_code)]
 mod config;
+mod ctx;
 #[allow(dead_code)]
 mod covers;
 #[allow(dead_code)]
@@ -19,7 +20,9 @@ mod tray;
 
 use audio::engine::AudioEngine;
 use state::AppState;
-use tauri::Manager;
+use ctx::{Ctx, Event};
+use std::sync::Arc;
+use tauri::{Emitter, Manager};
 
 /// Logs go to `data/voxpad.log` (next to the portable `data/config.json`) — this app has no
 /// console window, so stderr goes nowhere the user could see; a plain text file they can just
@@ -51,10 +54,35 @@ pub fn run() {
             // older boards reference their cover image in place: convert them before the UI loads
             covers::migrate(&app.state::<AppState>());
 
-            let engine = AudioEngine::new(app.handle().clone());
+            let handle = app.handle().clone();
+            let sink: ctx::EventSink = Arc::new(move |event| match event {
+                Event::SoundPlayed(p) => {
+                    let _ = handle.emit("sound-played", &p);
+                }
+                Event::SoundProgress(p) => {
+                    let _ = handle.emit("sound-progress", &p);
+                }
+                Event::SoundFinished(p) => {
+                    let _ = handle.emit("sound-finished", &p);
+                }
+                Event::AllSoundsFinished => {
+                    let _ = handle.emit("all-sounds-finished", ());
+                }
+                Event::HotkeyReceived(keys) => {
+                    let _ = handle.emit("hotkey-received", (hotkeys::get_key_sequence(&keys), keys));
+                }
+                Event::Error(code) => {
+                    let _ = handle.emit("error", code as u8);
+                }
+            });
+            let ctx = Ctx::new(app.state::<AppState>().inner().clone(), sink);
+
+            let engine = AudioEngine::new(ctx.clone());
+            ctx.set_engine(engine.clone());
             app.manage(engine);
 
-            let hotkey_manager = hotkeys::manager::HotkeyManager::new(app.handle().clone());
+            let hotkey_manager = hotkeys::manager::HotkeyManager::new(ctx.clone());
+            ctx.set_hotkeys(hotkey_manager.clone());
             hotkeys::platform::init(hotkey_manager.clone());
             app.manage(hotkey_manager);
 

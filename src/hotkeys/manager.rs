@@ -1,17 +1,15 @@
-use crate::audio::engine::AudioEngine;
+use crate::ctx::{Ctx, Event};
 use crate::hotkeys::is_close_match;
 use crate::models::Sound;
-use crate::state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager};
 
 /// Cross-platform hotkey matching/capture state machine — ported 1:1 from the old
 /// `hotkeys.cpp`'s `onKeyDown`/`onKeyUp`/`getBestMatch`/`isCloseMatch`. The actual OS-level key
 /// listener (Windows low-level hook / Linux XInput2) feeds key events into this via
 /// `on_key_down`/`on_key_up`; this struct owns none of the OS specifics.
 pub struct HotkeyManager {
-    app: AppHandle,
+    ctx: Ctx,
     pressed_keys: Mutex<Vec<i32>>,
     /// True while the frontend is capturing a new hotkey assignment (`requestHotkey(true)`) —
     /// while set, key events are only used to detect the completed chord, never to trigger a
@@ -20,9 +18,9 @@ pub struct HotkeyManager {
 }
 
 impl HotkeyManager {
-    pub fn new(app: AppHandle) -> Arc<Self> {
+    pub fn new(ctx: Ctx) -> Arc<Self> {
         Arc::new(HotkeyManager {
-            app,
+            ctx,
             pressed_keys: Mutex::new(Vec::new()),
             notify: AtomicBool::new(false),
         })
@@ -46,14 +44,14 @@ impl HotkeyManager {
             return;
         }
 
-        let state = self.app.state::<AppState>();
+        let state = self.ctx.state();
         let settings = state.settings_lock().clone();
         let pressed_keys = self.pressed_keys.lock().unwrap().clone();
 
         if !settings.stop_hotkey.is_empty()
             && (pressed_keys == settings.stop_hotkey || is_close_match(&pressed_keys, &settings.stop_hotkey))
         {
-            if let Some(engine) = self.app.try_state::<Arc<AudioEngine>>() {
+            if let Some(engine) = self.ctx.engine() {
                 engine.stop_all();
             }
             return;
@@ -73,8 +71,8 @@ impl HotkeyManager {
         };
 
         if let Some(sound) = best_match {
-            if let Some(engine) = self.app.try_state::<Arc<AudioEngine>>() {
-                let engine = engine.inner().clone();
+            if let Some(engine) = self.ctx.engine() {
+                let engine = engine.clone();
                 let data = state.data_lock();
                 let tab_id = data
                     .tabs
@@ -104,8 +102,7 @@ impl HotkeyManager {
             let keys = pressed.clone();
             pressed.clear();
             drop(pressed);
-            let sequence = crate::hotkeys::get_key_sequence(&keys);
-            let _ = self.app.emit("hotkey-received", (sequence, keys));
+            self.ctx.emit(Event::HotkeyReceived(keys));
         } else {
             pressed.retain(|k| *k != key);
         }

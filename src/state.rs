@@ -1,21 +1,32 @@
 use crate::config;
 use crate::models::{Data, Settings};
-use std::sync::Mutex;
+use std::ops::Deref;
+use std::sync::{Arc, Mutex};
 
 /// Shared app state, analogous to `core/global/globals.hpp`'s `gData`/`gSettings` globals.
 /// Held by Tauri as managed state; commands borrow it via `tauri::State<AppState>`.
-pub struct AppState {
+#[derive(Clone)]
+pub struct AppState(Arc<StateInner>);
+
+pub struct StateInner {
     pub data: Mutex<Data>,
     pub settings: Mutex<Settings>,
+}
+
+impl Deref for AppState {
+    type Target = StateInner;
+    fn deref(&self) -> &StateInner {
+        &self.0
+    }
 }
 
 impl AppState {
     pub fn load() -> Self {
         let config = config::load();
-        AppState {
+        AppState(Arc::new(StateInner {
             data: Mutex::new(config.data),
             settings: Mutex::new(config.settings),
-        }
+        }))
     }
 
     /// Flushes in-memory state to disk. Called after any change worth keeping (settings,

@@ -1,4 +1,5 @@
 use crate::audio::devices;
+use crate::ctx::{Ctx, Event};
 use crate::models::{PlayingSound, Settings, Sound};
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
@@ -14,7 +15,6 @@ use symphonia::core::formats::FormatOptions;
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
-use tauri::{AppHandle, Emitter, Manager};
 
 /// Length of the fade applied on every transition (start, stop/skip, seek) so nothing ever
 /// cuts or jumps abruptly — requested after skip/seek felt like a harsh click to the ear.
@@ -68,7 +68,7 @@ enum EngineEvent {
 }
 
 pub struct AudioEngine {
-    app: AppHandle,
+    ctx: Ctx,
     playing: Mutex<HashMap<u32, PlayingSoundHandle>>,
     /// tab_id -> id of the sound currently playing in that tab (Voxpad plays one sound per
     /// board at a time; playing a new sound in a board stops the previous one there only).
@@ -86,10 +86,10 @@ pub struct AudioEngine {
 }
 
 impl AudioEngine {
-    pub fn new(app: AppHandle) -> Arc<Self> {
+    pub fn new(ctx: Ctx) -> Arc<Self> {
         let (event_tx, event_rx) = sync_channel::<EngineEvent>(256);
         let engine = Arc::new(AudioEngine {
-            app,
+            ctx,
             playing: Mutex::new(HashMap::new()),
             tab_active: Mutex::new(HashMap::new()),
             next_id: AtomicU32::new(1),
@@ -291,10 +291,10 @@ impl AudioEngine {
             repeat: control.repeat.load(Ordering::Relaxed),
             sound: sound.clone(),
         };
-        let _ = self.app.emit("sound-played", &playing_sound);
+        self.ctx.emit(Event::SoundPlayed(playing_sound.clone()));
 
         if !settings.push_to_talk_keys.is_empty() {
-            if let Some(mgr) = self.app.try_state::<Arc<crate::hotkeys::manager::HotkeyManager>>() {
+            if let Some(mgr) = self.ctx.hotkeys() {
                 mgr.press_keys(&settings.push_to_talk_keys);
             }
         }
@@ -337,17 +337,16 @@ impl AudioEngine {
     fn notify_if_idle(&self) {
         if !self.is_playing() && self.pending_plays.load(Ordering::SeqCst) == 0 {
             self.release_push_to_talk();
-            let _ = self.app.emit("all-sounds-finished", ());
+            self.ctx.emit(Event::AllSoundsFinished);
         }
     }
 
     fn release_push_to_talk(&self) {
-        let Some(state) = self.app.try_state::<crate::state::AppState>() else { return };
-        let keys = state.settings_lock().push_to_talk_keys.clone();
+        let keys = self.ctx.state().settings_lock().push_to_talk_keys.clone();
         if keys.is_empty() {
             return;
         }
-        if let Some(mgr) = self.app.try_state::<Arc<crate::hotkeys::manager::HotkeyManager>>() {
+        if let Some(mgr) = self.ctx.hotkeys() {
             mgr.release_keys(&keys);
         }
     }
@@ -451,7 +450,7 @@ impl AudioEngine {
                 continue;
             }
             let snap = self.snapshot(*id, handle);
-            let _ = self.app.emit("sound-progress", &snap);
+            self.ctx.emit(Event::SoundProgress(snap));
         }
     }
 
@@ -501,10 +500,8 @@ impl AudioEngine {
             repeat: false,
             sound: handle.sound,
         };
-        match self.app.emit("sound-finished", &playing_sound) {
-            Ok(()) => log::info!("finish(id={id}, sound_id={sound_id}): emitted sound-finished OK"),
-            Err(e) => log::error!("finish(id={id}, sound_id={sound_id}): emit FAILED: {e}"),
-        }
+        log::info!("finish(id={id}, sound_id={sound_id}): emitting sound-finished");
+        self.ctx.emit(Event::SoundFinished(playing_sound));
 
         self.notify_if_idle();
     }
@@ -831,7 +828,7 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
 mod tests {
     use super::*;
 
-    /// Drives `run_callback` directly (no real audio device, no AppHandle) far enough past the
+    /// Drives `run_callback` directly (no real audio device, no Ctx) far enough past the
     /// end of a short fake "sound" and checks that a `Finished` event actually gets sent —
     /// isolates the natural-end detection from everything else (device I/O, the engine's event
     /// worker thread, Tauri IPC) so it can be verified deterministically.
@@ -1069,8 +1066,7 @@ mod tests {
 
     /// Opens a *real* cpal output stream on the actual default device and decodes a *real*
     /// short WAV file through symphonia (i.e. everything `AudioEngine::play` does, minus the
-    /// Tauri/AppHandle plumbing which isn't easily testable without making the whole engine
-    /// generic over the runtime) — verifies the finish detection survives real device callback
+    /// event plumbing, which needs a whole Ctx) — verifies the finish detection survives real device callback
     /// timing/scheduling, not just 20 manually-driven invocations of the callback function.
     #[test]
     fn real_device_stream_fires_finished_for_a_short_wav() {
