@@ -1,0 +1,24 @@
+// Design tokens: ink surfaces and a single magenta accent. Flat fills, no gradients or glows.
+export global Theme {
+    out property <color> bg: oklch(0.16, 0.02, 290);
+    out property <color> surface: oklch(0.2, 0.02, 290);
+    out property <color> surface-2: oklch(0.24, 0.02, 290);
+    out property <color> surface-3: oklch(0.29, 0.02, 290);
+    out property <color> border: oklch(0.32, 0.018, 290);
+    out property <color> text: oklch(0.95, 0.008, 290);
+    out property <color> text-dim: oklch(0.68, 0.015, 290);
+    out property <color> accent: oklch(0.7, 0.17, 320);
+    out property <color> accent-soft: oklch(0.7, 0.17, 320).with-alpha(0.16);
+    out property <color> accent-press: oklch(0.62, 0.17, 320);
+    out property <color> danger: oklch(0.65, 0.17, 25);
+
+    out property <length> radius: 10px;
+    out property <length> radius-sm: 7px;
+
+    out property <length> rail-w: 76px;
+    out property <length> tags-w: 230px;
+    out property <length> inspector-w: 320px;
+
+    out property <length> font-size: 14px;
+    out property <length> font-size-sm: 12px;
+}

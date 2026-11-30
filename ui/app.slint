@@ -1,0 +1,19 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+
+export component MainWindow inherits Window {
+    title: "Voxpad";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1600px;
+    preferred-height: 900px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Theme.bg;
+    default-font-family: "Segoe UI";
+    default-font-size: Theme.font-size;
+
+    Text {
+        text: "Voxpad";
+        color: Theme.text;
+    }
+}

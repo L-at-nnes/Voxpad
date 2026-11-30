@@ -7,6 +7,7 @@ pub mod hotkeys;
 pub mod metadata;
 pub mod models;
 pub mod state;
+pub mod ui;
 
 /// Logs go to `data/voxpad.log` (next to the portable `data/config.json`) — this app has no
 /// console window, so stderr goes nowhere the user could see; a plain text file they can just
