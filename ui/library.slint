@@ -1,0 +1,632 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { VxButton, IconButton, VxInput } from "widgets.slint";
+import { Store, Actions, SoundItem, SoundRow, AlbumItem } from "store.slint";
+import { ListView } from "std-widgets.slint";
+
+// Six dots: the filled one is the current tile size. Used in the toolbar and in the settings.
+export component ZoomDots inherits Rectangle {
+    in property <int> level;
+    in property <bool> custom: false;
+    in property <bool> show-reset: true;
+    callback picked(int);
+    callback reset;
+
+    width: layout.preferred-width;
+    height: 40px;
+    border-radius: 20px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    layout := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 2px;
+        alignment: center;
+        Icon {
+            name: "zoom";
+            size: 16px;
+            tint: Theme.text-dim;
+            y: (parent.height - self.height) / 2;
+        }
+        for i in 6: Rectangle {
+            width: 20px;
+            Rectangle {
+                width: root.level == i ? 10px : 7px;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: root.level == i ? Theme.accent : Theme.surface-3;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.picked(i);
+                }
+            }
+        }
+        if root.custom && root.show-reset: Rectangle {
+            width: 24px;
+            Icon {
+                name: "refresh";
+                size: 14px;
+                tint: Theme.text-dim;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.reset();
+                }
+            }
+        }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    height: 68px;
+
+    HorizontalLayout {
+        padding: 14px;
+        padding-bottom: 6px;
+        spacing: 12px;
+
+        VxInput {
+            icon: "search";
+            placeholder: "Search sounds";
+            max-width: 460px;
+            horizontal-stretch: 1;
+            text <=> Store.search;
+            edited(text) => {
+                Actions.search-changed(text);
+            }
+            escaped => {
+                Store.search = "";
+                Actions.search-changed("");
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+
+        // cards / list / album
+        Rectangle {
+            width: 3 * 36px + 8px;
+            height: 40px;
+            border-radius: 20px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 0px;
+                IconButton {
+                    icon: "grid-view";
+                    size: 34px;
+                    icon-size: 17px;
+                    active: Store.view-mode == 0;
+                    clicked => {
+                        Actions.set-view-mode(0);
+                    }
+                }
+                IconButton {
+                    icon: "list-view";
+                    size: 34px;
+                    icon-size: 17px;
+                    active: Store.view-mode == 1;
+                    clicked => {
+                        Actions.set-view-mode(1);
+                    }
+                }
+                IconButton {
+                    icon: "disc";
+                    size: 34px;
+                    icon-size: 17px;
+                    active: Store.view-mode == 2;
+                    clicked => {
+                        Actions.set-view-mode(2);
+                    }
+                }
+            }
+        }
+
+        if Store.view-mode == 0: ZoomDots {
+            level: Store.zoom;
+            custom: Store.zoom-override;
+            picked(level) => {
+                Actions.set-zoom(level);
+            }
+            reset => {
+                Actions.reset-zoom();
+            }
+        }
+
+        IconButton {
+            icon: "settings";
+            icon-size: 20px;
+            size: 40px;
+            clicked => {
+                Store.dialog = 1;
+            }
+        }
+    }
+}
+
+export component Banner inherits Rectangle {
+    height: 190px;
+    border-radius: Theme.radius;
+    background: Store.cover-tint;
+    clip: true;
+
+    if Store.has-cover: Image {
+        width: 100%;
+        height: 100%;
+        source: Store.cover;
+        image-fit: cover;
+    }
+    // keeps the title legible over any cover
+    Rectangle {
+        y: parent.height * 0.35;
+        height: parent.height * 0.65;
+        background: @linear-gradient(180deg, #00000000 0%, #000000b3 100%);
+    }
+
+    HorizontalLayout {
+        padding: 24px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: end;
+            spacing: 2px;
+            Text {
+                text: Store.board-count;
+                color: #ffffffcc;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            Text {
+                text: Store.board-name;
+                color: #ffffff;
+                font-size: 40px;
+                font-weight: 800;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: end;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                VxButton {
+                    text: "Import files";
+                    icon: "file";
+                    clicked => {
+                        Actions.import-files();
+                    }
+                }
+                VxButton {
+                    text: "Import folder";
+                    icon: "folder";
+                    clicked => {
+                        Actions.import-folder();
+                    }
+                }
+                VxButton {
+                    text: "Cover";
+                    icon: "image";
+                    clicked => {
+                        Actions.set-cover(Actions.pick-image());
+                    }
+                }
+                if Store.has-cover: VxButton {
+                    icon: "close";
+                    pad-x: 10px;
+                    clicked => {
+                        Actions.remove-cover();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- sound views -------------------------------------------------------------------------
+
+component HotkeyChip inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+
+    height: 24px;
+    width: row.preferred-width + 20px;
+    border-radius: 12px;
+    background: root.text != "" ? Theme.accent-soft : transparent;
+
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Icon {
+            name: "keyboard";
+            size: 14px;
+            tint: root.text != "" ? Theme.accent : Theme.text-dim;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.text != "" ? root.text : "Add keybind";
+            color: root.text != "" ? Theme.accent : Theme.text-dim;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component SoundMenu inherits ContextMenuArea {
+    in property <SoundItem> s;
+    Menu {
+        MenuItem {
+            title: "Play";
+            activated => {
+                Actions.play-sound(root.s.id);
+            }
+        }
+        MenuItem {
+            title: "Add to queue";
+            activated => {
+                Actions.add-to-queue(root.s.id);
+            }
+        }
+        MenuItem {
+            title: "Manage tags";
+            activated => {
+                Actions.select-sound(root.s.id);
+                Store.dialog-id = root.s.id;
+                Store.dialog-text = "";
+                Store.dialog = 4;
+            }
+        }
+        MenuItem {
+            title: "Set keybind";
+            activated => {
+                Actions.select-sound(root.s.id);
+                Actions.begin-hotkey(root.s.id);
+            }
+        }
+        MenuItem {
+            title: "Delete sound";
+            activated => {
+                Actions.delete-sound(root.s.id);
+            }
+        }
+    }
+}
+
+component SoundTile inherits Rectangle {
+    in property <SoundItem> s;
+
+    VerticalLayout {
+        spacing: 8px;
+        Rectangle {
+            height: root.width;
+            border-radius: Theme.radius;
+            background: root.s.playing ? root.s.tint.darker(0.5) : area.has-hover ? root.s.tint.brighter(0.15) : root.s.tint;
+            border-width: root.s.selected ? 2px : 0px;
+            border-color: Theme.accent;
+            Icon {
+                name: root.s.playing ? (root.s.paused ? "pause" : "play") : "music";
+                size: root.s.playing ? 30px : 32px;
+                filled: root.s.playing;
+                tint: root.s.playing ? Theme.text : #ffffff80;
+            }
+        }
+        Text {
+            text: root.s.name;
+            color: root.s.playing ? Theme.accent : Theme.text;
+            font-size: 13px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            height: 24px;
+            HotkeyChip {
+                text: root.s.hotkey;
+                clicked => {
+                    Actions.select-sound(root.s.id);
+                    Actions.begin-hotkey(root.s.id);
+                }
+            }
+        }
+    }
+
+    SoundMenu {
+        s: root.s;
+        area := TouchArea {
+            width: 100%;
+            height: root.width + 30px;
+            mouse-cursor: pointer;
+            clicked => {
+                Actions.select-sound(root.s.id);
+                Actions.play-sound(root.s.id);
+            }
+        }
+    }
+}
+
+component SoundGrid inherits Rectangle {
+    property <length> gap: 14px;
+    property <length> pad: 4px;
+    property <length> min-tile: [112px, 128px, 150px, 174px, 208px, 256px][clamp(Store.zoom, 0, 5)];
+    property <int> cols: max(1, ((self.width - 2 * self.pad - 12px + self.gap) / (self.min-tile + self.gap)).floor());
+    property <length> tile: (self.width - 2 * self.pad - 12px - (self.cols - 1) * self.gap) / self.cols;
+
+    changed cols => {
+        Actions.columns-changed(self.cols);
+    }
+    init => {
+        Actions.columns-changed(self.cols);
+    }
+
+    ListView {
+        for row in Store.rows: Rectangle {
+            height: root.tile + 60px + root.gap;
+            HorizontalLayout {
+                padding-left: root.pad;
+                padding-right: root.pad;
+                spacing: root.gap;
+                alignment: start;
+                for item in row.items: SoundTile {
+                    width: root.tile;
+                    s: item;
+                }
+            }
+        }
+    }
+}
+
+component SoundRowItem inherits Rectangle {
+    in property <SoundItem> s;
+    in property <bool> with-album: true;
+
+    height: 40px;
+    border-radius: Theme.radius-sm;
+    background: root.s.selected ? Theme.accent-soft : area.has-hover ? Theme.surface : transparent;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 14px;
+        Rectangle {
+            width: 18px;
+            Icon {
+                name: root.s.playing ? (root.s.paused ? "pause" : "play") : "play";
+                size: 13px;
+                filled: true;
+                tint: root.s.playing ? Theme.accent : (area.has-hover ? Theme.text : Theme.text-dim.with-alpha(0.5));
+            }
+        }
+        Text {
+            text: root.s.name;
+            color: root.s.playing ? Theme.accent : Theme.text;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 3;
+        }
+        if root.s.hotkey != "": Text {
+            text: root.s.hotkey;
+            color: Theme.accent;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        if root.with-album: Text {
+            text: root.s.album;
+            color: Theme.text-dim;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 2;
+        }
+        Text {
+            text: root.s.duration;
+            color: Theme.text-dim;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 56px;
+        }
+    }
+
+    SoundMenu {
+        s: root.s;
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Actions.select-sound(root.s.id);
+                Actions.play-sound(root.s.id);
+            }
+        }
+    }
+}
+
+component SoundList inherits VerticalLayout {
+    in property <bool> with-album: true;
+    spacing: 4px;
+    HorizontalLayout {
+        height: 30px;
+        padding-left: 46px;
+        padding-right: 14px;
+        spacing: 14px;
+        Text {
+            text: "NAME";
+            color: Theme.text-dim;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-stretch: 3;
+        }
+        if root.with-album: Text {
+            text: "ALBUM";
+            color: Theme.text-dim;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-stretch: 2;
+        }
+        Text {
+            text: "DURATION";
+            color: Theme.text-dim;
+            font-size: 11px;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 56px;
+        }
+    }
+    ListView {
+        for item in Store.list: SoundRowItem {
+            s: item;
+            with-album: root.with-album;
+        }
+    }
+}
+
+component AlbumCard inherits Rectangle {
+    in property <AlbumItem> album;
+    height: 64px;
+    border-radius: Theme.radius;
+    background: area.has-hover ? Theme.surface-2 : Theme.surface;
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 14px;
+        Rectangle {
+            width: 44px;
+            border-radius: 8px;
+            background: root.album.tint;
+            Icon {
+                name: "disc";
+                size: 22px;
+                tint: #ffffff99;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.album.name;
+                color: Theme.text;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Text {
+                text: root.album.tracks;
+                color: Theme.text-dim;
+                font-size: 12px;
+            }
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Actions.open-album(root.album.name);
+        }
+    }
+}
+
+component AlbumView inherits VerticalLayout {
+    spacing: 10px;
+    if Store.open-album == "": ListView {
+        for album in Store.albums: Rectangle {
+            height: 72px;
+            AlbumCard {
+                album: album;
+                y: 0;
+                height: 64px;
+            }
+        }
+    }
+    if Store.open-album != "": HorizontalLayout {
+        height: 40px;
+        spacing: 8px;
+        IconButton {
+            icon: "arrow-left";
+            clicked => {
+                Actions.close-album();
+            }
+        }
+        Text {
+            text: Store.open-album;
+            color: Theme.text;
+            font-size: 17px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VxButton {
+            text: "Play album";
+            icon: "play";
+            clicked => {
+                Actions.play-album(true);
+            }
+        }
+        VxButton {
+            text: "Shuffle album";
+            icon: "shuffle";
+            clicked => {
+                Actions.play-album(false);
+            }
+        }
+    }
+    if Store.open-album != "": SoundList {
+        with-album: false;
+    }
+}
+
+component EmptyState inherits VerticalLayout {
+    in property <string> title;
+    in property <string> body;
+    alignment: center;
+    spacing: 6px;
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: 18px;
+        font-weight: 700;
+        horizontal-alignment: center;
+    }
+    Text {
+        text: root.body;
+        color: Theme.text-dim;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// The area under the banner: whichever view the board is set to, or an empty state.
+export component SoundArea inherits Rectangle {
+    if Store.empty-kind == 1: EmptyState {
+        title: "This soundboard is empty";
+        body: "Import a folder or pick individual audio files to fill it.";
+    }
+    if Store.empty-kind == 2: EmptyState {
+        title: "No match";
+        body: "No sound matches your search.";
+    }
+    if Store.empty-kind == 3: EmptyState {
+        title: "No sounds with this tag";
+        body: "Right-click a sound and choose “Manage tags” to add it here.";
+    }
+    if Store.empty-kind == 4: EmptyState {
+        title: "Every sound has a tag";
+        body: "Sounds without any tag show up here.";
+    }
+    if Store.empty-kind == 5: EmptyState {
+        title: "No albums here";
+        body: "Sounds in this soundboard don't have album tags yet.";
+    }
+    if Store.empty-kind == 0 && Store.view-mode == 0: SoundGrid { }
+    if Store.empty-kind == 0 && Store.view-mode == 1: SoundList { }
+    if Store.view-mode == 2 && Store.empty-kind == 0: AlbumView { }
+}

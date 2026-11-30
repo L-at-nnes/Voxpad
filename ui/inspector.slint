@@ -1,0 +1,482 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { VxButton, IconButton, VxSwitch, VxSlider, VxInput, Chip, SectionLabel } from "widgets.slint";
+import { Store, Actions } from "store.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> icon;
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        Icon {
+            name: root.icon;
+            size: 15px;
+            tint: Theme.text-dim;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    @children
+}
+
+component VolumeRow inherits HorizontalLayout {
+    in property <int> value;
+    in property <bool> custom: true;
+    callback changed(int);
+    callback committed(int);
+    spacing: 8px;
+    IconButton {
+        icon: "minus";
+        size: 28px;
+        icon-size: 14px;
+        clicked => {
+            root.committed(max(0, root.value - 5));
+        }
+    }
+    VxSlider {
+        value: root.value;
+        minimum: 0;
+        maximum: 100;
+        y: (parent.height - self.height) / 2;
+        changed(v) => {
+            root.changed(v.round());
+        }
+        released(v) => {
+            root.committed(v.round());
+        }
+    }
+    IconButton {
+        icon: "plus";
+        size: 28px;
+        icon-size: 14px;
+        clicked => {
+            root.committed(min(100, root.value + 5));
+        }
+    }
+    Text {
+        text: root.value;
+        color: Theme.text-dim;
+        width: 30px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+component SwitchRow inherits HorizontalLayout {
+    in property <bool> checked;
+    in property <string> label;
+    callback toggled(bool);
+    spacing: 10px;
+    VxSwitch {
+        checked: root.checked;
+        toggled(v) => {
+            root.toggled(v);
+        }
+    }
+    Text {
+        text: root.label;
+        color: Theme.text-dim;
+        vertical-alignment: center;
+    }
+}
+
+// shown while a sound is selected
+component SoundDetails inherits VerticalLayout {
+    spacing: 14px;
+
+    Rectangle {
+        height: 150px;
+        border-radius: Theme.radius;
+        background: Store.sel-tint;
+        Icon {
+            name: "music";
+            size: 44px;
+            tint: #ffffff80;
+        }
+        IconButton {
+            x: parent.width - self.width - 8px;
+            y: 8px;
+            size: 30px;
+            icon-size: 15px;
+            icon: "close";
+            tint: #ffffffd0;
+            clicked => {
+                Actions.select-sound(-1);
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: Store.sel-name;
+            color: Theme.text;
+            font-size: 18px;
+            font-weight: 800;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            text: Store.sel-duration;
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+    }
+
+    // keybind
+    Rectangle {
+        height: 40px;
+        border-radius: Theme.radius-sm;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Store.capturing-hotkey ? Theme.accent : Theme.border;
+        HorizontalLayout {
+            padding-left: 12px;
+            spacing: 10px;
+            Icon {
+                name: "keyboard";
+                size: 16px;
+                tint: Store.sel-hotkey != "" || Store.capturing-hotkey ? Theme.accent : Theme.text-dim;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: Store.capturing-hotkey ? "Press keys…" : Store.sel-hotkey != "" ? Store.sel-hotkey : "Add keybind";
+                color: Store.sel-hotkey != "" || Store.capturing-hotkey ? Theme.accent : Theme.text-dim;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            if Store.sel-hotkey != "" || Store.capturing-hotkey: IconButton {
+                icon: "close";
+                size: 40px;
+                icon-size: 15px;
+                border-radius: 8px;
+                clicked => {
+                    if Store.capturing-hotkey {
+                        Actions.cancel-hotkey();
+                    } else {
+                        Actions.clear-hotkey(Store.sel-id);
+                    }
+                }
+            }
+        }
+        if Store.sel-hotkey == "" && !Store.capturing-hotkey: TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                Actions.begin-hotkey(Store.sel-id);
+            }
+        }
+    }
+
+    Field {
+        label: "Volume";
+        icon: "volume";
+        VolumeRow {
+            value: Store.sel-volume;
+            changed(v) => {
+                Actions.set-sound-volume(Store.sel-id, v);
+            }
+            committed(v) => {
+                Actions.set-sound-volume(Store.sel-id, v);
+            }
+        }
+        if Store.sel-volume-custom: HorizontalLayout {
+            alignment: end;
+            VxButton {
+                kind: 3;
+                text: "Reset";
+                min-height: 28px;
+                clicked => {
+                    Actions.reset-sound-volume(Store.sel-id);
+                }
+            }
+        }
+    }
+
+    Field {
+        label: "Loop";
+        icon: "repeat";
+        HorizontalLayout {
+            spacing: 10px;
+            SwitchRow {
+                checked: Store.sel-loop;
+                label: Store.sel-loop ? "On" : "Off";
+                toggled(v) => {
+                    Actions.set-sound-loop(Store.sel-id, v);
+                }
+            }
+            if Store.sel-loop-custom: VxButton {
+                kind: 3;
+                text: "Default";
+                min-height: 28px;
+                clicked => {
+                    Actions.reset-sound-loop(Store.sel-id);
+                }
+            }
+        }
+    }
+
+    Field {
+        label: "Tags";
+        icon: "tag";
+        Rectangle {
+            height: tag-flow.preferred-height;
+            tag-flow := FlexboxLayout {
+                flex-direction: row;
+                flex-wrap: wrap;
+                spacing-horizontal: 6px;
+                spacing-vertical: 6px;
+                for t in Store.sel-tags: Chip {
+                    text: t;
+                    removable: true;
+                    removed => {
+                        Actions.remove-sound-tag(Store.sel-id, t);
+                    }
+                }
+            }
+        }
+        tag-input := VxInput {
+            placeholder: "Add a tag…";
+            min-height: 34px;
+            accepted(text) => {
+                if text != "" {
+                    Actions.add-sound-tag(Store.sel-id, text);
+                    self.text = "";
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        vertical-stretch: 1;
+    }
+
+    VxButton {
+        kind: 2;
+        text: "Delete sound";
+        icon: "trash";
+        min-height: 40px;
+        clicked => {
+            Actions.delete-sound(Store.sel-id);
+        }
+    }
+}
+
+// shown when nothing is selected: the global settings and the board's play modes
+component GeneralPanel inherits VerticalLayout {
+    spacing: 14px;
+    SectionLabel {
+        text: "GENERAL";
+    }
+    Field {
+        label: "Master volume";
+        icon: "volume";
+        VolumeRow {
+            value: Store.master-volume;
+            changed(v) => {
+                Actions.set-master-volume(v);
+            }
+            committed(v) => {
+                Actions.set-master-volume(v);
+            }
+        }
+    }
+    Field {
+        label: "Loop everywhere";
+        icon: "repeat";
+        SwitchRow {
+            checked: Store.default-loop;
+            label: Store.default-loop ? "On" : "Off";
+            toggled(v) => {
+                Actions.set-default-loop(v);
+            }
+        }
+        Text {
+            text: "Loop every sound by default. You can override this per sound.";
+            color: Theme.text-dim;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    Field {
+        label: "Normalize volume";
+        icon: "volume";
+        SwitchRow {
+            checked: Store.normalize;
+            label: Store.normalize ? "On" : "Off";
+            toggled(v) => {
+                Actions.set-normalize(v);
+            }
+        }
+        Text {
+            text: "Bring every sound to a consistent loudness so none is too loud.";
+            color: Theme.text-dim;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    if Store.normalize: Field {
+        label: "Normalization level";
+        icon: "volume";
+        VolumeRow {
+            value: Store.normalize-strength;
+            changed(v) => {
+                Actions.set-normalize-strength(v);
+            }
+            committed(v) => {
+                Actions.set-normalize-strength(v);
+            }
+        }
+        HorizontalLayout {
+            Text {
+                text: "Quieter";
+                color: Theme.text-dim;
+                font-size: 11px;
+            }
+            Text {
+                text: "Louder";
+                color: Theme.text-dim;
+                font-size: 11px;
+                horizontal-alignment: right;
+            }
+        }
+    }
+
+    if Store.has-board: HorizontalLayout {
+        spacing: 8px;
+        Icon {
+            name: "music";
+            size: 15px;
+            tint: Theme.text-dim;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: "Total duration: " + Store.board-duration;
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+
+    if Store.has-board: VxButton {
+        text: Store.shuffle-on ? "Stop shuffle" : "Shuffle play";
+        icon: "shuffle";
+        kind: Store.shuffle-on ? 1 : 0;
+        min-height: 40px;
+        clicked => {
+            Actions.toggle-shuffle();
+        }
+    }
+    if Store.has-board: Text {
+        text: "Plays random sounds from this board endlessly until stopped.";
+        color: Theme.text-dim;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+    if Store.has-board: VxButton {
+        text: (Store.play-all-active ? "Stop play all" : "Play all") + "  " + Store.play-all-count;
+        icon: Store.play-all-active ? "stop" : "play";
+        kind: Store.play-all-active ? 1 : 0;
+        min-height: 40px;
+        clicked => {
+            Actions.play-all();
+        }
+    }
+    if Store.has-board: SwitchRow {
+        checked: Store.play-all-shuffle;
+        label: "Shuffle the order";
+        toggled(v) => {
+            Actions.set-play-all-shuffle(v);
+        }
+    }
+    if Store.has-board: Text {
+        text: "Plays every sound of this board once, in order. With the switch on, the order is shuffled first. Follows the selected tag. Click again to stop and clear the queue.";
+        color: Theme.text-dim;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+
+    if Store.has-board: Rectangle {
+        height: 150px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 12px;
+            spacing: 6px;
+            HorizontalLayout {
+                SectionLabel {
+                    text: "QUEUE";
+                }
+                if Store.queue.length > 0: VxButton {
+                    kind: 3;
+                    text: "Clear";
+                    min-height: 24px;
+                    pad-x: 8px;
+                    clicked => {
+                        Actions.clear-queue();
+                    }
+                }
+            }
+            if Store.queue.length == 0: Text {
+                text: "Queue is empty — right-click a sound to add it";
+                color: Theme.text-dim;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            if Store.queue.length > 0: ScrollView {
+                VerticalLayout {
+                    for name[i] in Store.queue: HorizontalLayout {
+                        height: 28px;
+                        spacing: 6px;
+                        Text {
+                            text: name;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        IconButton {
+                            icon: "close";
+                            size: 24px;
+                            icon-size: 12px;
+                            y: (parent.height - self.height) / 2;
+                            clicked => {
+                                Actions.remove-from-queue(i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Inspector inherits Rectangle {
+    width: Theme.inspector-w;
+    background: Theme.bg;
+
+    Rectangle {
+        width: 1px;
+        background: Theme.border.with-alpha(0.6);
+    }
+
+    if Store.has-selection: VerticalLayout {
+        padding: 20px;
+        SoundDetails { }
+    }
+    if !Store.has-selection: ScrollView {
+        VerticalLayout {
+            padding: 20px;
+            GeneralPanel { }
+        }
+    }
+}

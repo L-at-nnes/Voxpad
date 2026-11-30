@@ -1,0 +1,581 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { VxButton, IconButton, VxSwitch, VxInput, Chip, Modal, SectionLabel } from "widgets.slint";
+import { Store, Actions } from "store.slint";
+import { ZoomDots } from "library.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Hint inherits Text {
+    color: Theme.text-dim;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+component Footer inherits HorizontalLayout {
+    in property <string> confirm-text;
+    in property <bool> confirm-enabled: true;
+    in property <int> confirm-kind: 1;
+    callback confirm;
+    spacing: 8px;
+    alignment: end;
+    VxButton {
+        text: "Cancel";
+        clicked => {
+            Store.dialog = 0;
+        }
+    }
+    VxButton {
+        text: root.confirm-text;
+        kind: root.confirm-kind;
+        enabled: root.confirm-enabled;
+        clicked => {
+            root.confirm();
+        }
+    }
+}
+
+// one row of a pick-one list
+component PickRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <string> note;
+    callback clicked;
+    height: 38px;
+    border-radius: Theme.radius-sm;
+    background: root.selected ? Theme.accent-soft : area.has-hover ? Theme.surface-2 : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Rectangle {
+            width: 16px;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                border-width: 2px;
+                border-color: root.selected ? Theme.accent : Theme.text-dim;
+                Rectangle {
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.accent;
+                    visible: root.selected;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.note != "": Text {
+            text: root.note;
+            color: Theme.text-dim;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ToggleSetting inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> body;
+    in property <bool> checked;
+    callback toggled(bool);
+    spacing: 14px;
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-weight: 700;
+        }
+        Hint {
+            text: root.body;
+        }
+    }
+    VxSwitch {
+        checked: root.checked;
+        y: (parent.height - self.height) / 2;
+        toggled(v) => {
+            root.toggled(v);
+        }
+    }
+}
+
+component SettingsDialog inherits Modal {
+    title: "Settings";
+    panel-width: 540px;
+    close => {
+        Actions.cancel-hotkey();
+        Store.dialog = 0;
+    }
+
+    ScrollView {
+        height: 470px;
+        VerticalLayout {
+            spacing: 22px;
+            padding-right: 14px;
+
+            VerticalLayout {
+                spacing: 6px;
+                HorizontalLayout {
+                    Text {
+                        text: "Output device";
+                        color: Theme.text;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        icon: "refresh";
+                        size: 30px;
+                        icon-size: 15px;
+                        clicked => {
+                            Actions.refresh-outputs();
+                        }
+                    }
+                }
+                Hint {
+                    text: "Where triggered sounds are sent (pick your virtual cable to be heard in voice chat). Your default device always plays too, so you can monitor.";
+                }
+                for o in Store.outputs: PickRow {
+                    text: o.name;
+                    selected: o.selected;
+                    note: o.is-default ? "system default" : "";
+                    clicked => {
+                        Actions.select-output(o.name);
+                    }
+                }
+                if Store.outputs.length == 0: Hint {
+                    text: "No output devices found.";
+                }
+            }
+
+            if Store.is-windows: VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "VB-Cable";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "A virtual audio cable lets others hear your sounds through your microphone.";
+                }
+                Rectangle {
+                    height: 48px;
+                    border-radius: Theme.radius-sm;
+                    background: Store.vb-ready ? Theme.accent-soft : Theme.surface;
+                    border-width: 1px;
+                    border-color: Store.vb-ready ? Theme.accent.with-alpha(0.4) : Theme.border;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 8px;
+                        spacing: 10px;
+                        Icon {
+                            name: Store.vb-ready ? "check" : "close";
+                            size: 16px;
+                            tint: Store.vb-ready ? Theme.accent : Theme.danger;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: Store.vb-ready ? "VB-Cable detected" : "VB-Cable not found";
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        if !Store.vb-ready: VerticalLayout {
+                            alignment: center;
+                            VxButton {
+                                kind: 1;
+                                text: Store.vb-installing ? "Installing…" : "Install VB-Cable";
+                                enabled: !Store.vb-installing;
+                                clicked => {
+                                    Actions.install-vb();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Store.is-windows: ToggleSetting {
+                title: "Minimize to tray on close";
+                body: "Keep Voxpad running in the system tray when you close the window instead of quitting.";
+                checked: Store.minimize-to-tray;
+                toggled(v) => {
+                    Actions.set-tray(v);
+                }
+            }
+            if Store.is-windows: ToggleSetting {
+                title: "Launch on Windows startup";
+                body: "Start Voxpad when Windows boots.";
+                checked: Store.launch-on-startup;
+                toggled(v) => {
+                    Actions.set-startup(v);
+                }
+            }
+            ToggleSetting {
+                title: "Tab hotkeys only";
+                body: "Global hotkeys only trigger the sounds of the board that is open.";
+                checked: Store.tab-hotkeys-only;
+                toggled(v) => {
+                    Actions.set-tab-hotkeys-only(v);
+                }
+            }
+
+            VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Stop hotkey";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "A global key combination that fades out everything that is playing.";
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    VxButton {
+                        icon: "keyboard";
+                        text: Store.settings-capture == 1 ? "Press keys…" : Store.stop-hotkey != "" ? Store.stop-hotkey : "Set hotkey";
+                        kind: Store.settings-capture == 1 ? 1 : 0;
+                        clicked => {
+                            Actions.begin-stop-hotkey();
+                        }
+                    }
+                    if Store.stop-hotkey != "" && Store.settings-capture == 0: VxButton {
+                        icon: "close";
+                        pad-x: 10px;
+                        clicked => {
+                            Actions.clear-stop-hotkey();
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Default grid zoom";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "Tile size used for soundboards without a custom zoom. Use the dots in the toolbar to override a single soundboard.";
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: start;
+                    ZoomDots {
+                        level: Store.default-zoom;
+                        show-reset: false;
+                        picked(level) => {
+                            Actions.set-default-zoom(level);
+                        }
+                    }
+                    VxButton {
+                        text: "Apply to all";
+                        clicked => {
+                            Actions.apply-zoom-all();
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "About";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "Voxpad is free software under the GPL-3.0. Its interface is built with Slint, used under the GPL-3.0 option of the Slint license. Voxpad started as a rework of Soundux.";
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    VxButton {
+                        kind: 3;
+                        text: "slint.dev";
+                        pad-x: 0px;
+                        clicked => {
+                            Actions.open-url("https://slint.dev");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component NewBoardDialog inherits Modal {
+    title: "New soundboard";
+    close => {
+        Store.dialog = 0;
+    }
+    init => {
+        name-input.focus-input();
+    }
+
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: "Name";
+            color: Theme.text;
+            font-weight: 600;
+        }
+        name-input := VxInput {
+            placeholder: "My soundboard";
+            text <=> Store.dialog-text;
+            accepted(text) => {
+                Actions.create-board(text, Store.cover-choice);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        VxButton {
+            icon: "image";
+            text: Store.cover-choice == "" ? "Add cover" : "Change cover";
+            clicked => {
+                Store.cover-choice = Actions.pick-image();
+            }
+        }
+        Hint {
+            text: Store.cover-choice == "" ? "No cover? A flat color is picked from the name." : Store.cover-choice;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Footer {
+        confirm-text: "Create";
+        confirm => {
+            Actions.create-board(Store.dialog-text, Store.cover-choice);
+        }
+    }
+}
+
+component MergeDialog inherits Modal {
+    title: "Merge into a soundboard";
+    close => {
+        Store.dialog = 0;
+    }
+    property <int> target: -1;
+
+    Hint {
+        text: "All the sounds of “" + Store.dialog-text + "” move into the soundboard you pick, under a tag. “" + Store.dialog-text + "” is then removed.";
+    }
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: "Merge into";
+            color: Theme.text;
+            font-weight: 600;
+        }
+        ScrollView {
+            height: min(190px, max(40px, (Store.boards.length - 1) * 40px));
+            VerticalLayout {
+                for b in Store.boards: PickRow {
+                    visible: b.id != Store.dialog-id;
+                    height: b.id != Store.dialog-id ? 38px : 0px;
+                    text: b.name;
+                    selected: b.id == root.target;
+                    clicked => {
+                        root.target = b.id;
+                    }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: "Tag";
+            color: Theme.text;
+            font-weight: 600;
+        }
+        VxInput {
+            placeholder: "Tag name";
+            text <=> Store.dialog-aux;
+        }
+    }
+    Footer {
+        confirm-text: "Merge";
+        confirm-enabled: root.target >= 0 && Store.dialog-aux != "";
+        confirm => {
+            Actions.merge-board(Store.dialog-id, root.target, Store.dialog-aux);
+        }
+    }
+}
+
+component SoundTagsDialog inherits Modal {
+    title: "Tags";
+    close => {
+        Store.dialog = 0;
+    }
+    init => {
+        tag-input.focus-input();
+    }
+
+    if Store.sound-tags.length == 0: Hint {
+        text: "No tags yet — type a name below to create one.";
+    }
+    Rectangle {
+        height: flow.preferred-height;
+        flow := FlexboxLayout {
+            flex-direction: row;
+            flex-wrap: wrap;
+            spacing-horizontal: 6px;
+            spacing-vertical: 6px;
+            for t in Store.sound-tags: Chip {
+                text: t.name;
+                active: t.active;
+                clicked => {
+                    if t.active {
+                        Actions.remove-sound-tag(Store.dialog-id, t.name);
+                    } else {
+                        Actions.add-sound-tag(Store.dialog-id, t.name);
+                    }
+                }
+            }
+        }
+    }
+    tag-input := VxInput {
+        placeholder: "New tag…";
+        text <=> Store.dialog-text;
+        accepted(text) => {
+            if text != "" {
+                Actions.add-sound-tag(Store.dialog-id, text);
+                Store.dialog-text = "";
+            }
+        }
+    }
+    Footer {
+        confirm-text: "Done";
+        confirm => {
+            Store.dialog = 0;
+        }
+    }
+}
+
+// create a tag (empty aux) or rename one
+component TagNameDialog inherits Modal {
+    title: Store.dialog-aux == "" ? "New tag" : "Rename tag";
+    close => {
+        Store.dialog = 0;
+    }
+    init => {
+        name-input.focus-input();
+    }
+    name-input := VxInput {
+        placeholder: "Tag name";
+        text <=> Store.dialog-text;
+        accepted(text) => {
+            if Store.dialog-aux == "" {
+                Actions.create-tag(text);
+            } else {
+                Actions.rename-tag(Store.dialog-aux, text);
+            }
+        }
+    }
+    Footer {
+        confirm-text: Store.dialog-aux == "" ? "Create tag" : "Rename";
+        confirm-enabled: Store.dialog-text != "";
+        confirm => {
+            if Store.dialog-aux == "" {
+                Actions.create-tag(Store.dialog-text);
+            } else {
+                Actions.rename-tag(Store.dialog-aux, Store.dialog-text);
+            }
+        }
+    }
+}
+
+component TagToBoardDialog inherits Modal {
+    title: "Turn tag into a soundboard";
+    close => {
+        Store.dialog = 0;
+    }
+    init => {
+        name-input.focus-input();
+    }
+    Hint {
+        text: "The sounds tagged “" + Store.dialog-aux + "” move to a new soundboard, and the tag is removed from this one.";
+    }
+    name-input := VxInput {
+        placeholder: "Soundboard name";
+        text <=> Store.dialog-text;
+        accepted(text) => {
+            Actions.tag-to-board(Store.dialog-aux, text);
+        }
+    }
+    Footer {
+        confirm-text: "Create soundboard";
+        confirm-enabled: Store.dialog-text != "";
+        confirm => {
+            Actions.tag-to-board(Store.dialog-aux, Store.dialog-text);
+        }
+    }
+}
+
+component MoveTagDialog inherits Modal {
+    title: "Move tag to…";
+    close => {
+        Store.dialog = 0;
+    }
+    Hint {
+        text: "The tag “" + Store.dialog-aux + "” and its sounds move to the soundboard you pick.";
+    }
+    ScrollView {
+        height: min(230px, max(40px, (Store.boards.length - 1) * 40px));
+        VerticalLayout {
+            for b in Store.boards: PickRow {
+                visible: !b.active;
+                height: !b.active ? 38px : 0px;
+                text: b.name;
+                clicked => {
+                    Actions.move-tag(Store.dialog-aux, b.id);
+                }
+            }
+        }
+    }
+}
+
+component DeleteBoardDialog inherits Modal {
+    title: "Delete soundboard";
+    close => {
+        Store.dialog = 0;
+    }
+    for b in Store.boards: Hint {
+        visible: b.id == Store.dialog-id;
+        height: b.id == Store.dialog-id ? self.preferred-height : 0px;
+        text: "Delete “" + b.name + "” and its " + b.count + " sound(s)? The audio files are removed from disk. This cannot be undone.";
+    }
+    Footer {
+        confirm-text: "Delete";
+        confirm-kind: 2;
+        confirm => {
+            Actions.delete-board(Store.dialog-id);
+        }
+    }
+}
+
+export component Dialogs inherits Rectangle {
+    if Store.dialog == 1: SettingsDialog { }
+    if Store.dialog == 2: NewBoardDialog { }
+    if Store.dialog == 3: MergeDialog { }
+    if Store.dialog == 4: SoundTagsDialog { }
+    if Store.dialog == 5: TagToBoardDialog { }
+    if Store.dialog == 6: DeleteBoardDialog { }
+    if Store.dialog == 7: TagNameDialog { }
+    if Store.dialog == 8: MoveTagDialog { }
+}

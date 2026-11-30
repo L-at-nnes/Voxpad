@@ -1,5 +1,54 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
+import { VxButton } from "widgets.slint";
+import { Store, Actions } from "store.slint";
+import { BoardRail, TagRail } from "rails.slint";
+import { TopBar, Banner, SoundArea } from "library.slint";
+import { Inspector } from "inspector.slint";
+import { PlaybackBar } from "playbar.slint";
+import { Dialogs } from "dialogs.slint";
+
+export { Store, Actions } from "store.slint";
+
+component Welcome inherits Rectangle {
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        Image {
+            width: 72px;
+            height: 72px;
+            source: @image-url("../assets/icon.png");
+            image-fit: contain;
+        }
+        Text {
+            text: "No soundboard yet";
+            color: Theme.text;
+            font-size: 22px;
+            font-weight: 800;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Create your first soundboard to start adding sounds.";
+            color: Theme.text-dim;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 8px;
+            VxButton {
+                kind: 1;
+                icon: "plus";
+                text: "New soundboard";
+                min-height: 40px;
+                clicked => {
+                    Store.dialog-text = "";
+                    Store.cover-choice = "";
+                    Store.dialog = 2;
+                }
+            }
+        }
+    }
+}
 
 export component MainWindow inherits Window {
     title: "Voxpad";
@@ -12,8 +61,69 @@ export component MainWindow inherits Window {
     default-font-family: "Segoe UI";
     default-font-size: Theme.font-size;
 
-    Text {
-        text: "Voxpad";
-        color: Theme.text;
+    // Escape: leave whatever is open, innermost first
+    FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if Store.dialog != 0 {
+                    Actions.dialog-closed();
+                    Store.dialog = 0;
+                } else if Store.capturing-hotkey {
+                    Actions.cancel-hotkey();
+                } else if Store.has-selection {
+                    Actions.select-sound(-1);
+                }
+                return accept;
+            }
+            reject
+        }
+
+        HorizontalLayout {
+            BoardRail { }
+            if Store.has-board: TagRail { }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                if !Store.has-board: Welcome { }
+                if Store.has-board: TopBar { }
+                if Store.has-board: VerticalLayout {
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    padding-bottom: 14px;
+                    spacing: 14px;
+                    Banner { }
+                    SoundArea {
+                        vertical-stretch: 1;
+                    }
+                    if Store.playback.active: PlaybackBar { }
+                }
+            }
+
+            if Store.has-board: Inspector { }
+        }
+    }
+
+    if Store.dialog != 0: Dialogs {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+
+    if Store.toast != "": Rectangle {
+        y: root.height - 80px;
+        x: (root.width - self.width) / 2;
+        width: toast-text.preferred-width + 40px;
+        height: 40px;
+        border-radius: 20px;
+        background: Theme.surface-3;
+        border-width: 1px;
+        border-color: Theme.border;
+        toast-text := Text {
+            text: Store.toast;
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
     }
 }

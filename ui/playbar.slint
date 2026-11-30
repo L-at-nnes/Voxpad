@@ -1,0 +1,137 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { IconButton, VxSlider } from "widgets.slint";
+import { Store, Actions } from "store.slint";
+
+// Transport for the sound playing on the open board. Hidden while nothing plays there.
+export component PlaybackBar inherits Rectangle {
+    height: 72px;
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 14px;
+
+        Rectangle {
+            width: 220px;
+            HorizontalLayout {
+                spacing: 12px;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 8px;
+                    background: Store.playback.tint;
+                    Icon {
+                        name: "music";
+                        size: 20px;
+                        tint: #ffffff99;
+                    }
+                }
+                Text {
+                    text: Store.playback.name;
+                    color: Theme.text;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 2px;
+            alignment: center;
+            IconButton {
+                icon: "skip-prev";
+                enabled: Store.playback.can-previous;
+                y: (parent.height - self.height) / 2;
+                clicked => {
+                    Actions.previous();
+                }
+            }
+            IconButton {
+                icon: "rewind";
+                y: (parent.height - self.height) / 2;
+                clicked => {
+                    Actions.skip(-10000);
+                }
+            }
+            Rectangle {
+                width: 44px;
+                height: 44px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 22px;
+                background: pause-area.pressed ? Theme.accent-press : Theme.accent;
+                Icon {
+                    name: Store.playback.paused ? "play" : "pause";
+                    size: 20px;
+                    filled: true;
+                    tint: Theme.bg;
+                }
+                pause-area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Actions.toggle-pause();
+                    }
+                }
+            }
+            IconButton {
+                icon: "forward";
+                y: (parent.height - self.height) / 2;
+                clicked => {
+                    Actions.skip(10000);
+                }
+            }
+            IconButton {
+                icon: "skip-next";
+                enabled: Store.playback.can-next;
+                y: (parent.height - self.height) / 2;
+                clicked => {
+                    Actions.next();
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            horizontal-stretch: 1;
+            Text {
+                text: Store.playback.position;
+                color: Theme.text-dim;
+                font-size: 12px;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                width: 40px;
+            }
+            VxSlider {
+                value: Store.playback.progress;
+                minimum: 0;
+                maximum: 1;
+                y: (parent.height - self.height) / 2;
+                released(v) => {
+                    Actions.seek(v);
+                }
+            }
+            Text {
+                text: Store.playback.remaining;
+                color: Theme.text-dim;
+                font-size: 12px;
+                vertical-alignment: center;
+                width: 46px;
+            }
+        }
+
+        IconButton {
+            icon: "stop";
+            icon-size: 16px;
+            y: (parent.height - self.height) / 2;
+            clicked => {
+                Actions.stop();
+            }
+        }
+    }
+}

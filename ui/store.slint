@@ -1,0 +1,218 @@
+// The contract between the views and the Rust session: plain data in, callbacks out.
+
+export struct BoardItem {
+    id: int,
+    name: string,
+    initials: string,
+    thumb: image,
+    has-thumb: bool,
+    tint: color,
+    active: bool,
+    playing: bool,
+    count: int,
+}
+
+// kind: 0 = all sounds, 1 = sounds without a tag, 2 = a real tag
+export struct TagItem {
+    kind: int,
+    name: string,
+    count: int,
+    active: bool,
+}
+
+export struct SoundItem {
+    id: int,
+    name: string,
+    album: string,
+    duration: string,
+    hotkey: string,
+    tint: color,
+    selected: bool,
+    playing: bool,
+    paused: bool,
+}
+
+export struct SoundRow {
+    items: [SoundItem],
+}
+
+export struct AlbumItem {
+    name: string,
+    tracks: string,
+    tint: color,
+}
+
+export struct OutputItem {
+    name: string,
+    selected: bool,
+    is-default: bool,
+}
+
+export struct PlaybackInfo {
+    active: bool,
+    name: string,
+    paused: bool,
+    position: string,
+    remaining: string,
+    progress: float,
+    can-previous: bool,
+    can-next: bool,
+    tint: color,
+}
+
+export global Store {
+    // --- boards and tags
+    in property <[BoardItem]> boards;
+    in property <bool> has-board;
+    in property <string> board-name;
+    in property <string> board-count;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <color> cover-tint;
+    in property <[TagItem]> tags;
+    // the board's real tags, `active` when the selected sound carries them
+    in property <[TagItem]> sound-tags;
+
+    // --- the sound views: 0 cards, 1 list, 2 album
+    in property <int> view-mode;
+    in property <int> zoom;
+    in property <bool> zoom-override;
+    in property <[SoundRow]> rows;
+    in property <[SoundItem]> list;
+    in property <[AlbumItem]> albums;
+    in property <string> open-album;
+    // 0 nothing to show, 1 empty board, 2 no search match, 3 empty tag, 4 every sound is tagged
+    in property <int> empty-kind;
+    in-out property <string> search;
+
+    // --- the selected sound (inspector)
+    in property <bool> has-selection;
+    in property <int> sel-id;
+    in property <string> sel-name;
+    in property <string> sel-duration;
+    in property <string> sel-hotkey;
+    in property <color> sel-tint;
+    in property <int> sel-volume;
+    in property <bool> sel-volume-custom;
+    in property <bool> sel-loop;
+    in property <bool> sel-loop-custom;
+    in property <[string]> sel-tags;
+    in property <bool> capturing-hotkey;
+
+    // --- general panel
+    in property <int> master-volume;
+    in property <bool> default-loop;
+    in property <bool> normalize;
+    in property <int> normalize-strength;
+    in property <string> board-duration;
+    in property <bool> shuffle-on;
+    in property <bool> play-all-active;
+    in property <bool> play-all-shuffle;
+    in property <int> play-all-count;
+    in property <[string]> queue;
+    in property <PlaybackInfo> playback;
+
+    // --- settings
+    in property <[OutputItem]> outputs;
+    in property <bool> vb-ready;
+    in property <bool> vb-installing;
+    in property <bool> is-windows;
+    in property <bool> minimize-to-tray;
+    in property <bool> launch-on-startup;
+    in property <bool> tab-hotkeys-only;
+    in property <int> default-zoom;
+    in property <string> stop-hotkey;
+    // 0 = not capturing, 1 = capturing the global stop hotkey
+    in property <int> settings-capture;
+
+    // --- dialogs: 0 none, 1 settings, 2 new board, 3 merge board, 4 manage sound tags,
+    // 5 tag to board, 6 delete board, 7 rename tag, 8 move tag, 9 about
+    in-out property <int> dialog;
+    in-out property <int> dialog-id;
+    in-out property <string> dialog-text;
+    in-out property <string> dialog-aux;
+    in-out property <string> cover-choice;
+    in property <string> toast;
+}
+
+export global Actions {
+    // boards
+    callback select-board(int);
+    callback move-board(int, int);
+    callback create-board(string, string);
+    callback delete-board(int);
+    callback merge-board(int, int, string);
+    callback import-files;
+    callback import-folder;
+    callback refresh-folders;
+    callback set-cover(string);
+    callback remove-cover;
+    callback pick-image() -> string;
+
+    // tags
+    callback select-tag(int, string);
+    callback create-tag(string);
+    callback rename-tag(string, string);
+    callback delete-tag(string);
+    callback tag-to-board(string, string);
+    callback move-tag(string, int);
+    callback move-tag-order(string, int);
+
+    // views
+    callback search-changed(string);
+    callback set-view-mode(int);
+    callback set-zoom(int);
+    callback reset-zoom;
+    callback columns-changed(int);
+    callback open-album(string);
+    callback close-album;
+    callback play-album(bool);
+
+    // sounds
+    callback select-sound(int);
+    callback play-sound(int);
+    callback add-to-queue(int);
+    callback remove-from-queue(int);
+    callback clear-queue;
+    callback delete-sound(int);
+    callback begin-hotkey(int);
+    callback cancel-hotkey;
+    callback clear-hotkey(int);
+    callback set-sound-volume(int, int);
+    callback reset-sound-volume(int);
+    callback set-sound-loop(int, bool);
+    callback reset-sound-loop(int);
+    callback add-sound-tag(int, string);
+    callback remove-sound-tag(int, string);
+
+    // general panel
+    callback set-master-volume(int);
+    callback set-default-loop(bool);
+    callback set-normalize(bool);
+    callback set-normalize-strength(int);
+    callback toggle-shuffle;
+    callback play-all;
+    callback set-play-all-shuffle(bool);
+
+    // playback
+    callback toggle-pause;
+    callback stop;
+    callback seek(float);
+    callback skip(int);
+    callback previous;
+    callback next;
+
+    // settings
+    callback select-output(string);
+    callback refresh-outputs;
+    callback install-vb;
+    callback set-tray(bool);
+    callback set-startup(bool);
+    callback set-tab-hotkeys-only(bool);
+    callback set-default-zoom(int);
+    callback apply-zoom-all;
+    callback begin-stop-hotkey;
+    callback clear-stop-hotkey;
+    callback open-url(string);
+    callback dialog-closed;
+}
