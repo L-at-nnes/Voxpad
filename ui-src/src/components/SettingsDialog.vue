@@ -34,7 +34,12 @@
             <VxIcon :name="vbReady ? 'check' : 'close'" :size="16" />
             {{ vbReady ? $t('settings.vbcableOk') : $t('settings.vbcableMissing') }}
           </span>
-          <button v-if="!vbReady" class="vx-btn vx-btn--accent" :disabled="installing" @click="installVb">
+          <button
+            v-if="!vbReady"
+            class="vx-btn vx-btn--accent"
+            :disabled="installing"
+            @click="installVb"
+          >
             {{ installing ? $t('settings.vbcableInstalling') : $t('settings.vbcableInstall') }}
           </button>
         </div>

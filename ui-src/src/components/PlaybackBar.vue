@@ -13,7 +13,12 @@
       <div class="vx-playbar__center">
         <div class="vx-playbar__controls">
           <!-- Previous track -->
-          <button class="vx-playbar__skip" :class="{ 'vx-playbar__skip--disabled': !hasPrev }" :title="$t('playbar.prevTrack')" @click="skipPrev">
+          <button
+            class="vx-playbar__skip"
+            :class="{ 'vx-playbar__skip--disabled': !hasPrev }"
+            :title="$t('playbar.prevTrack')"
+            @click="skipPrev"
+          >
             <VxIcon name="skip-prev" :size="18" />
           </button>
 
@@ -23,7 +28,11 @@
           </button>
 
           <!-- Pause / Play -->
-          <button class="vx-playbar__play" :title="paused ? $t('playbar.play') : $t('playbar.pause')" @click="togglePause">
+          <button
+            class="vx-playbar__play"
+            :title="paused ? $t('playbar.play') : $t('playbar.pause')"
+            @click="togglePause"
+          >
             <VxIcon :name="paused ? 'play' : 'pause'" :size="20" filled />
           </button>
 
@@ -33,7 +42,12 @@
           </button>
 
           <!-- Next track -->
-          <button class="vx-playbar__skip" :class="{ 'vx-playbar__skip--disabled': !hasNext }" :title="$t('playbar.nextTrack')" @click="skipNext">
+          <button
+            class="vx-playbar__skip"
+            :class="{ 'vx-playbar__skip--disabled': !hasNext }"
+            :title="$t('playbar.nextTrack')"
+            @click="skipNext"
+          >
             <VxIcon name="skip-next" :size="18" />
           </button>
         </div>
@@ -142,9 +156,7 @@ export default Vue.extend({
       if (!tab) return 0;
       const ps = this.$store.state.tabPlaying[tab.id];
       if (!ps) return 0;
-      return ps.sound.paused
-        ? ps.progBaseMs
-        : ps.progBaseMs + (performance.now() - ps.progBaseT);
+      return ps.sound.paused ? ps.progBaseMs : ps.progBaseMs + (performance.now() - ps.progBaseT);
     },
     elapsedFmt(): string {
       if (!this.playing) return '0:00';
@@ -341,8 +353,13 @@ export default Vue.extend({
   animation: vx-bar-pulse 1.6s ease-in-out infinite;
 }
 @keyframes vx-bar-pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .vx-playbar__meta {

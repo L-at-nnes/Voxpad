@@ -18,7 +18,11 @@
 
     <div class="vx-tile__name" :title="sound.name">{{ sound.name }}</div>
 
-    <button class="vx-tile__keybind" :class="{ 'vx-tile__keybind--set': hasKey }" @click.stop="$emit('keybind')">
+    <button
+      class="vx-tile__keybind"
+      :class="{ 'vx-tile__keybind--set': hasKey }"
+      @click.stop="$emit('keybind')"
+    >
       <VxIcon name="keyboard" :size="13" />
       <span>{{ keyLabel }}</span>
     </button>
@@ -36,12 +40,6 @@ export default Vue.extend({
   name: 'SoundTile',
   components: { VxIcon },
   props: { sound: { type: Object as PropType<Sound>, required: true } },
-  methods: {
-    pressSound,
-    dropOnTag(sound: Sound, tag: string) {
-      this.$store.dispatch('addSoundTag', { sound, tag });
-    },
-  },
   computed: {
     gradient(): string {
       return tileGradientFromName(this.sound.name);
@@ -65,6 +63,12 @@ export default Vue.extend({
     },
     keyLabel(): string {
       return this.sound.hotkeySequence || `${this.$t('sound.addKeybind')}`;
+    },
+  },
+  methods: {
+    pressSound,
+    dropOnTag(sound: Sound, tag: string) {
+      this.$store.dispatch('addSoundTag', { sound, tag });
     },
   },
 });

@@ -1,7 +1,9 @@
 <template>
   <VxModal :value="open" :title="$t('merge.title')" @input="close">
     <div v-if="board" class="vx-merge">
-      <p class="vx-merge__hint">{{ $t('merge.hint', { name: board.name, count: board.sounds.length }) }}</p>
+      <p class="vx-merge__hint">
+        {{ $t('merge.hint', { name: board.name, count: board.sounds.length }) }}
+      </p>
 
       <label class="vx-merge__label">{{ $t('merge.into') }}</label>
       <div class="vx-merge__list">

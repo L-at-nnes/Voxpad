@@ -10,7 +10,10 @@
         v-for="sound in filtered"
         :key="sound.id"
         class="vx-list__row"
-        :class="{ 'vx-list__row--playing': isPlaying(sound), 'vx-list__row--selected': isSelected(sound) }"
+        :class="{
+          'vx-list__row--playing': isPlaying(sound),
+          'vx-list__row--selected': isSelected(sound),
+        }"
         @mousedown="pressSound($event, sound, dropOnTag)"
         @click.stop="rowClick(sound)"
         @contextmenu.prevent.stop="onRightClick(sound, $event)"
@@ -139,7 +142,8 @@ export default Vue.extend({
       this.$store.dispatch('selectSound', null);
     },
     onRightClick(sound: Sound, e: MouseEvent) {
-      const MENU_W = 180, MENU_H = 120;
+      const MENU_W = 180,
+        MENU_H = 120;
       const x = Math.min(e.clientX, window.innerWidth - MENU_W - 8);
       const y = Math.min(e.clientY, window.innerHeight - MENU_H - 8);
       this.ctx = { sound, x, y };

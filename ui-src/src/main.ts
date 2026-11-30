@@ -7,7 +7,16 @@ import i18n from './plugins/i18n';
 import Toast from 'vue-toastification';
 import 'vue-toastification/dist/index.css';
 import $store from '@/store';
-import { BoardViewMode, Output, PlayingSound, RecordingDevice, Settings, SortMode, Sound, Tab } from '@/types';
+import {
+  BoardViewMode,
+  Output,
+  PlayingSound,
+  RecordingDevice,
+  Settings,
+  SortMode,
+  Sound,
+  Tab,
+} from '@/types';
 import vueDebounce from 'vue-debounce';
 import { initTauriBridge } from '@/utils/tauri-bridge';
 

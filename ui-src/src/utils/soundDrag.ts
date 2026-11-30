@@ -6,7 +6,11 @@ const HOVER_CLASS = 'vx-drop-hover';
 
 // Drag a sound onto any element carrying `data-tag-drop="<tag>"`. Pointer events are used because
 // native HTML5 drag-and-drop is intercepted by the webview's file-drop handling.
-export function pressSound(e: MouseEvent, sound: Sound, onDrop: (sound: Sound, tag: string) => void): void {
+export function pressSound(
+  e: MouseEvent,
+  sound: Sound,
+  onDrop: (sound: Sound, tag: string) => void
+): void {
   if (e.button !== 0) return;
   const startX = e.clientX;
   const startY = e.clientY;

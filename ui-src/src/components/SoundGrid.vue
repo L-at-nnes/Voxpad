@@ -7,7 +7,6 @@
         :sound="sound"
         @play="play(sound)"
         @stop="$store.dispatch('stopSounds')"
-
         @rightclick="onRightClick(sound, $event)"
         @keybind="captureHotkey(sound)"
       />
@@ -34,13 +33,7 @@
 
     <!-- Context menu -->
     <transition name="vx-ctx-fade">
-      <div
-        v-if="ctx"
-        class="vx-ctx"
-        :style="ctxStyle"
-        @click.stop
-        @contextmenu.prevent.stop
-      >
+      <div v-if="ctx" class="vx-ctx" :style="ctxStyle" @click.stop @contextmenu.prevent.stop>
         <button class="vx-ctx__item" @click="ctxQueue">
           <VxIcon name="repeat" :size="14" />
           {{ $t('grid.addToQueue') }}
@@ -119,7 +112,8 @@ export default Vue.extend({
     },
     onRightClick(sound: Sound, e: MouseEvent) {
       // Position the menu so it stays inside the viewport
-      const MENU_W = 180, MENU_H = 120;
+      const MENU_W = 180,
+        MENU_H = 120;
       const x = Math.min(e.clientX, window.innerWidth - MENU_W - 8);
       const y = Math.min(e.clientY, window.innerHeight - MENU_H - 8);
       this.ctx = { sound, x, y };

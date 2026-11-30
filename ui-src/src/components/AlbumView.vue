@@ -52,7 +52,7 @@
           class="vx-list__row"
           :class="{ 'vx-list__row--playing': isPlaying(sound) }"
           @mousedown="pressSound($event, sound, dropOnTag)"
-        @click="rowClick(sound)"
+          @click="rowClick(sound)"
         >
           <span class="vx-list__play">
             <VxIcon :name="isPlaying(sound) ? 'stop' : 'play'" :size="13" filled />
@@ -159,8 +159,10 @@ export default Vue.extend({
     },
     currentAlbumSounds(): Sound[] {
       if (!this.openAlbum) return [];
-      const group = this.albums.find(a => a.name === this.openAlbum)
-        || { name: this.openAlbum, sounds: this.tab.sounds.filter(s => (s.album || '').trim() === this.openAlbum) };
+      const group = this.albums.find(a => a.name === this.openAlbum) || {
+        name: this.openAlbum,
+        sounds: this.tab.sounds.filter(s => (s.album || '').trim() === this.openAlbum),
+      };
       return [...group.sounds].sort((a, b) => {
         const ta = parseInt(a.trackNumber || '', 10);
         const tb = parseInt(b.trackNumber || '', 10);
@@ -209,7 +211,11 @@ export default Vue.extend({
       window.requestHotkey(true);
     },
     playAlbum(sequential: boolean) {
-      this.$store.dispatch('playAlbumTracks', { tab: this.tab, sounds: this.currentAlbumSounds, sequential });
+      this.$store.dispatch('playAlbumTracks', {
+        tab: this.tab,
+        sounds: this.currentAlbumSounds,
+        sequential,
+      });
     },
   },
 });

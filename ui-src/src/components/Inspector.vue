@@ -22,7 +22,10 @@
           </div>
         </transition>
 
-        <div class="vx-keybind-row" :class="{ 'vx-keybind-row--set': capturing || sound.hotkeySequence }">
+        <div
+          class="vx-keybind-row"
+          :class="{ 'vx-keybind-row--set': capturing || sound.hotkeySequence }"
+        >
           <button class="vx-keybind-row__main" @click="capture">
             <VxIcon name="keyboard" :size="16" />
             <span>{{ keyText }}</span>
@@ -57,7 +60,9 @@
           <label class="vx-switch">
             <input type="checkbox" :checked="effectiveLoop" @change="toggleLoop" />
             <span class="vx-switch__track"></span>
-            <span class="vx-switch__label">{{ effectiveLoop ? $t('common.on') : $t('common.off') }}</span>
+            <span class="vx-switch__label">{{
+              effectiveLoop ? $t('common.on') : $t('common.off')
+            }}</span>
           </label>
         </div>
 
@@ -114,7 +119,9 @@
           <label class="vx-switch">
             <input type="checkbox" :checked="settings.defaultLoop" @change="toggleDefaultLoop" />
             <span class="vx-switch__track"></span>
-            <span class="vx-switch__label">{{ settings.defaultLoop ? $t('common.on') : $t('common.off') }}</span>
+            <span class="vx-switch__label">{{
+              settings.defaultLoop ? $t('common.on') : $t('common.off')
+            }}</span>
           </label>
           <p class="vx-field__hint">{{ $t('inspector.loopEverywhereHint') }}</p>
         </div>
@@ -126,7 +133,9 @@
           <label class="vx-switch">
             <input type="checkbox" :checked="settings.normalize" @change="toggleNormalize" />
             <span class="vx-switch__track"></span>
-            <span class="vx-switch__label">{{ settings.normalize ? $t('common.on') : $t('common.off') }}</span>
+            <span class="vx-switch__label">{{
+              settings.normalize ? $t('common.on') : $t('common.off')
+            }}</span>
           </label>
           <p class="vx-field__hint">{{ $t('inspector.normalizeHint') }}</p>
         </div>
@@ -150,7 +159,9 @@
         <!-- Total soundboard duration -->
         <div v-if="boardDuration != null" class="vx-board-dur">
           <VxIcon name="music" :size="13" />
-          <span>{{ $t('inspector.boardDuration') }} <strong>{{ fmtMs(boardDuration) }}</strong></span>
+          <span
+            >{{ $t('inspector.boardDuration') }} <strong>{{ fmtMs(boardDuration) }}</strong></span
+          >
         </div>
 
         <div class="vx-field">
@@ -214,9 +225,14 @@
         <!-- Queue panel -->
         <div class="vx-queue">
           <div class="vx-queue__head">
-            <span>{{ $t('inspector.queue') }} <span v-if="queue.length" class="vx-queue__count">({{ queue.length }})</span></span>
+            <span
+              >{{ $t('inspector.queue') }}
+              <span v-if="queue.length" class="vx-queue__count">({{ queue.length }})</span></span
+            >
             <span v-if="queueTotalMs > 0" class="vx-queue__total-dur">{{ fmtMs(queueTotalMs) }}</span>
-            <button v-if="queue.length" class="vx-link" @click="clearQueue">{{ $t('inspector.clearQueue') }}</button>
+            <button v-if="queue.length" class="vx-link" @click="clearQueue">
+              {{ $t('inspector.clearQueue') }}
+            </button>
           </div>
           <div v-if="queue.length" class="vx-queue__list">
             <div v-for="(s, i) in queue" :key="s.id + '_' + i" class="vx-queue__item">
@@ -224,8 +240,14 @@
                 <VxIcon name="music" :size="13" />
               </div>
               <span class="vx-queue__item-name" :title="s.name">{{ s.name }}</span>
-              <span v-if="s.lengthInMs != null" class="vx-queue__item-dur">{{ fmtMs(s.lengthInMs) }}</span>
-              <button class="vx-queue__item-rm" :title="$t('inspector.removeFromQueue')" @click="removeFromQueue(i)">
+              <span v-if="s.lengthInMs != null" class="vx-queue__item-dur">{{
+                fmtMs(s.lengthInMs)
+              }}</span>
+              <button
+                class="vx-queue__item-rm"
+                :title="$t('inspector.removeFromQueue')"
+                @click="removeFromQueue(i)"
+              >
                 <VxIcon name="close" :size="12" />
               </button>
             </div>
@@ -379,7 +401,10 @@ export default Vue.extend({
     },
     toggleLoop(e: Event) {
       if (this.sound) {
-        this.$store.dispatch('setSoundLoop', { sound: this.sound, loop: (e.target as HTMLInputElement).checked });
+        this.$store.dispatch('setSoundLoop', {
+          sound: this.sound,
+          loop: (e.target as HTMLInputElement).checked,
+        });
       }
     },
     resetLoop() {
@@ -393,13 +418,19 @@ export default Vue.extend({
       if (tags.some(t => t.toLowerCase() === draft.toLowerCase())) return;
       // Reuse an existing board tag's spelling so "meme"/"Meme" don't become two filters.
       const known = (this.$store.getters.tagCounts as { tag: string }[]).find(
-        t => t.tag.toLowerCase() === draft.toLowerCase(),
+        t => t.tag.toLowerCase() === draft.toLowerCase()
       );
-      this.$store.dispatch('setSoundTags', { sound: this.sound, tags: [...tags, known ? known.tag : draft] });
+      this.$store.dispatch('setSoundTags', {
+        sound: this.sound,
+        tags: [...tags, known ? known.tag : draft],
+      });
     },
     removeTag(tag: string) {
       if (this.sound) {
-        this.$store.dispatch('setSoundTags', { sound: this.sound, tags: this.sound.tags.filter(t => t !== tag) });
+        this.$store.dispatch('setSoundTags', {
+          sound: this.sound,
+          tags: this.sound.tags.filter(t => t !== tag),
+        });
       }
     },
     remove() {
@@ -421,7 +452,7 @@ export default Vue.extend({
       this.$store.dispatch('setNormalizeStrength', 50);
     },
     stop() {
-      this.$store.dispatch('stopSounds');  // stops active tab's sound
+      this.$store.dispatch('stopSounds'); // stops active tab's sound
     },
     togglePlayAll() {
       this.$store.dispatch(this.playAllActive ? 'stopPlayAll' : 'playAll');

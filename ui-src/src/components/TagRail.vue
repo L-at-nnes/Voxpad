@@ -84,7 +84,11 @@
 
           <div v-if="confirming === t.tag" class="vx-tags__actions vx-tags__actions--open">
             <span class="vx-tags__confirm">{{ $t('tags.deleteConfirm') }}</span>
-            <button class="vx-tags__act vx-tags__act--danger" :title="$t('tags.delete')" @click="remove(t.tag)">
+            <button
+              class="vx-tags__act vx-tags__act--danger"
+              :title="$t('tags.delete')"
+              @click="remove(t.tag)"
+            >
               <VxIcon name="check" :size="15" />
             </button>
             <button class="vx-tags__act" :title="$t('common.cancel')" @click="confirming = null">
@@ -673,7 +677,13 @@ export default Vue.extend({
 
     &:hover,
     &:active {
-      background: linear-gradient(to right, transparent 3px, var(--accent-soft) 3px, var(--accent-soft) 5px, transparent 5px);
+      background: linear-gradient(
+        to right,
+        transparent 3px,
+        var(--accent-soft) 3px,
+        var(--accent-soft) 5px,
+        transparent 5px
+      );
     }
   }
 }

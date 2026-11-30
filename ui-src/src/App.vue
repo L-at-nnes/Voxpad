@@ -89,8 +89,21 @@ import VxIcon from '@/components/VxIcon.vue';
 export default Vue.extend({
   name: 'App',
   components: {
-    BoardRail, TagRail, CoverBanner, SoundGrid, SoundList, AlbumView, Inspector,
-    ZoomControl, ViewModeControl, PlaybackBar, TagDialog, CreateBoardDialog, MergeBoardDialog, SettingsDialog, VxIcon,
+    BoardRail,
+    TagRail,
+    CoverBanner,
+    SoundGrid,
+    SoundList,
+    AlbumView,
+    Inspector,
+    ZoomControl,
+    ViewModeControl,
+    PlaybackBar,
+    TagDialog,
+    CreateBoardDialog,
+    MergeBoardDialog,
+    SettingsDialog,
+    VxIcon,
   },
   data: () => ({ query: '', raf: 0, BoardViewMode, NO_TAG }),
   computed: {

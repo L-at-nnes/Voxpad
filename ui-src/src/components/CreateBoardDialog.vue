@@ -4,7 +4,8 @@
       <div class="vx-create__preview" :style="previewStyle">
         <span v-if="!cover" class="vx-create__initials">{{ previewInitials }}</span>
         <button class="vx-create__pick" @click="pick">
-          <VxIcon name="image" :size="16" /> {{ cover ? $t('create.changeCover') : $t('create.addCover') }}
+          <VxIcon name="image" :size="16" />
+          {{ cover ? $t('create.changeCover') : $t('create.addCover') }}
         </button>
       </div>
 
