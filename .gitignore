@@ -1,6 +1,6 @@
 # Rust/Tauri build output (bundled installers/executables, incremental build cache).
-src-tauri/target/
-src-tauri/gen/
+/target/
+/gen/
 
 # Portable distribution folder produced by build.ps1 (exe + vendor installer + data/) — a build
 # artifact like everything else above, not source.

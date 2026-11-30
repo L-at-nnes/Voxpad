@@ -9,5 +9,5 @@
 ## Checklist
 
 - [ ] `./build.ps1` succeeds
-- [ ] `cargo test` passes in `src-tauri/`
+- [ ] `cargo test` passes in the repository root
 - [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)

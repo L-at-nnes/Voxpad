@@ -24,7 +24,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: .
 
       - name: Build portable package
         shell: pwsh
@@ -32,7 +32,7 @@ jobs:
 
       # a failing test stops the release before anything is published
       - name: Rust tests
-        working-directory: src-tauri
+        working-directory: .
         run: cargo test --release
 
       - name: Zip
