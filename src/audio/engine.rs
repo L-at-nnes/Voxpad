@@ -507,17 +507,19 @@ impl AudioEngine {
     }
 
     /// A sound finished fading out after a requested stop/skip (as opposed to `finish`, which
-    /// is a natural end-of-track) — just tear it down, no `sound-finished` event since nothing
-    /// "finished" from the user's perspective, they stopped it.
+    /// is a natural end-of-track) — tear it down and report `SoundStopped`, not `SoundFinished`:
+    /// nothing "finished" from the user's perspective, they stopped it.
     fn stop_complete(&self, id: u32) {
         let removed = self.playing_lock().remove(&id);
-        if removed.is_none() {
+        let Some(handle) = removed else {
             return;
-        }
+        };
         {
             let mut tab_active = self.tab_active_lock();
             tab_active.retain(|_, active_id| *active_id != id);
         }
+        // tells the UI a stop (button, hotkey, skip) has really happened
+        self.ctx.emit(Event::SoundStopped(self.snapshot(id, &handle)));
         self.notify_if_idle();
     }
 }

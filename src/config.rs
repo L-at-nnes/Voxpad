@@ -7,6 +7,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// whole app folder can be moved anywhere without losing config. Mirrors `Config::path` in
 /// the old `config.cpp`.
 pub fn config_path() -> PathBuf {
+    // tests and the screenshot generator run against a throwaway data folder
+    if let Some(dir) = std::env::var_os("VOXPAD_DATA_DIR") {
+        return PathBuf::from(dir).join("config.json");
+    }
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))

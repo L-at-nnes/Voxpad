@@ -22,7 +22,10 @@ impl Deref for AppState {
 
 impl AppState {
     pub fn load() -> Self {
-        let config = config::load();
+        Self::from_config(config::load())
+    }
+
+    pub fn from_config(config: crate::models::Config) -> Self {
         AppState(Arc::new(StateInner {
             data: Mutex::new(config.data),
             settings: Mutex::new(config.settings),

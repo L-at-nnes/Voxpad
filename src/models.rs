@@ -229,8 +229,10 @@ pub struct Settings {
     pub delete_to_trash: bool,
     pub launch_on_startup: bool,
 
-    /// Default sound-grid zoom level (0 = compact .. 4 = XL).
+    /// Default sound-grid zoom level (0 = compact .. 5 = XL).
     pub grid_zoom: i32,
+    /// "Play all" shuffles the order instead of following the board's own.
+    pub play_all_shuffle: bool,
 }
 
 impl Default for Settings {
@@ -259,6 +261,7 @@ impl Default for Settings {
             delete_to_trash: true,
             launch_on_startup: false,
             grid_zoom: 2,
+            play_all_shuffle: false,
         }
     }
 }

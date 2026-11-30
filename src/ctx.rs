@@ -11,6 +11,8 @@ pub enum Event {
     SoundPlayed(PlayingSound),
     SoundProgress(PlayingSound),
     SoundFinished(PlayingSound),
+    /// A requested stop (button, hotkey, skip, board removal) completed.
+    SoundStopped(PlayingSound),
     AllSoundsFinished,
     /// A chord finished while a hotkey capture was active.
     HotkeyReceived(Vec<i32>),
