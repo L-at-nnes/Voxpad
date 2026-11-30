@@ -6,6 +6,7 @@ pub mod ctx;
 pub mod hotkeys;
 pub mod metadata;
 pub mod models;
+pub mod player;
 pub mod state;
 pub mod ui;
 
