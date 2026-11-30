@@ -246,7 +246,8 @@ component SoundDetails inherits VerticalLayout {
         }
         tag-input := VxInput {
             placeholder: "Add a tag…";
-            min-height: 34px;
+            height: 34px;
+            vertical-stretch: 0;
             accepted(text) => {
                 if text != "" {
                     Actions.add-sound-tag(Store.sel-id, text);
@@ -465,6 +466,7 @@ export component Inspector inherits Rectangle {
     background: Theme.bg;
 
     Rectangle {
+        x: 0;
         width: 1px;
         background: Theme.border.with-alpha(0.6);
     }

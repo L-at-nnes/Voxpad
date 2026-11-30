@@ -7,6 +7,7 @@ pub mod hotkeys;
 pub mod metadata;
 pub mod models;
 pub mod player;
+pub mod single_instance;
 pub mod state;
 pub mod ui;
 

@@ -127,3 +127,32 @@ export component MainWindow inherits Window {
         }
     }
 }
+
+// The tray icon only exists while "minimize to tray" is on.
+export component AppTray inherits SystemTrayIcon {
+    in property <bool> shown: false;
+    callback show-window();
+    callback quit();
+
+    icon: @image-url("../assets/icon.png");
+    tooltip: "Voxpad";
+    visible: root.shown;
+    clicked => {
+        root.show-window();
+    }
+
+    Menu {
+        MenuItem {
+            title: "Show Voxpad";
+            activated => {
+                root.show-window();
+            }
+        }
+        MenuItem {
+            title: "Exit";
+            activated => {
+                root.quit();
+            }
+        }
+    }
+}

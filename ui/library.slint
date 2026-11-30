@@ -73,8 +73,9 @@ export component TopBar inherits Rectangle {
         VxInput {
             icon: "search";
             placeholder: "Search sounds";
+            preferred-width: 460px;
             max-width: 460px;
-            horizontal-stretch: 1;
+            horizontal-stretch: 0;
             text <=> Store.search;
             edited(text) => {
                 Actions.search-changed(text);
@@ -308,6 +309,7 @@ component SoundMenu inherits ContextMenuArea {
 
 component SoundTile inherits Rectangle {
     in property <SoundItem> s;
+    height: root.width + 58px;
 
     VerticalLayout {
         spacing: 8px;
@@ -331,6 +333,7 @@ component SoundTile inherits Rectangle {
             font-weight: 700;
             horizontal-alignment: center;
             overflow: elide;
+            height: 18px;
         }
         Rectangle {
             height: 24px;
@@ -374,7 +377,7 @@ component SoundGrid inherits Rectangle {
 
     ListView {
         for row in Store.rows: Rectangle {
-            height: root.tile + 60px + root.gap;
+            height: root.tile + 58px + root.gap;
             HorizontalLayout {
                 padding-left: root.pad;
                 padding-right: root.pad;
@@ -382,6 +385,7 @@ component SoundGrid inherits Rectangle {
                 alignment: start;
                 for item in row.items: SoundTile {
                     width: root.tile;
+                    y: 0;
                     s: item;
                 }
             }
