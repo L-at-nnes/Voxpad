@@ -48,6 +48,33 @@ pub fn find_output_device(name: &str) -> Option<cpal::Device> {
         .find(|d| d.name().map(|n| n == name).unwrap_or(false))
 }
 
+/// The second output to feed, if any: the one the user picked unless it is the local device
+/// itself, which would play every sound twice on the same hardware.
+pub fn remote_target<'a>(local: Option<&str>, wanted: Option<&'a str>) -> Option<&'a str> {
+    let wanted = wanted?;
+    if local == Some(wanted) {
+        log::warn!("the chosen output is the default device, not playing the sound twice on it");
+        return None;
+    }
+    Some(wanted)
+}
+
 pub fn default_output_device() -> Option<cpal::Device> {
     cpal::default_host().default_output_device()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::remote_target;
+
+    #[test]
+    fn the_remote_output_is_skipped_when_it_is_the_local_device() {
+        assert_eq!(remote_target(Some("Speakers"), Some("Speakers")), None);
+        assert_eq!(
+            remote_target(Some("Speakers"), Some("CABLE")),
+            Some("CABLE")
+        );
+        assert_eq!(remote_target(Some("Speakers"), None), None);
+        assert_eq!(remote_target(None, Some("CABLE")), Some("CABLE"));
+    }
 }

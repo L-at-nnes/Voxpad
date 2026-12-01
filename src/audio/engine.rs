@@ -227,7 +227,9 @@ impl AudioEngine {
         let (stop_tx, stop_rx) = sync_channel::<()>(1);
 
         let local_device = devices::default_output_device()?;
-        let remote_device = remote_device_name.and_then(devices::find_output_device);
+        let local_name = local_device.name().ok();
+        let remote_device = devices::remote_target(local_name.as_deref(), remote_device_name)
+            .and_then(devices::find_output_device);
 
         log::info!(
             "play(id={id}, tab_id={tab_id}, sound_id={}, total_frames={total_frames}, sample_rate={sample_rate}, \
