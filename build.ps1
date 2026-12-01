@@ -1,6 +1,6 @@
 # Voxpad - portable build script (Windows)
-# Builds the frontend + Rust/Tauri backend, then assembles a self-contained ".\VoxPad-Portable" folder
-# you can move anywhere and launch. The frontend is embedded in the exe at compile time, so all
+# Builds the native Slint app with cargo, then assembles a self-contained ".\VoxPad-Portable" folder
+# you can move anywhere and launch. The UI is compiled into the exe, so all
 # runtime state (data\config.json, imported sounds) lives inside that folder next to the exe.
 #
 # Usage: right-click > Run with PowerShell, or:  .\build.ps1
@@ -10,28 +10,16 @@ $root = $PSScriptRoot
 $out = Join-Path $root "VoxPad-Portable"
 
 # --- Check tools ---
-foreach ($tool in "npm", "cargo") {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Write-Host "$tool not found in PATH" -ForegroundColor Red; exit 1 }
-}
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { Write-Host "cargo not found in PATH" -ForegroundColor Red; exit 1 }
 
-# --- 1. Frontend (embedded into the exe at Rust build time via tauri-build) ---
-Write-Host "[1/3] Building frontend..." -ForegroundColor Cyan
-Set-Location "$root\ui-src"
-if (-not (Test-Path "node_modules")) {
-    npm install
-    if ($LASTEXITCODE -ne 0) { Write-Host "npm install failed" -ForegroundColor Red; exit 1 }
-}
-npm run build
-if ($LASTEXITCODE -ne 0) { Write-Host "Frontend build failed" -ForegroundColor Red; exit 1 }
-
-# --- 2. Backend ---
-Write-Host "[2/3] Building backend (Release)..." -ForegroundColor Cyan
-Set-Location "$root\src-tauri"
+# --- 1. Build (the Slint UI is compiled into the exe) ---
+Write-Host "[1/2] Building (Release)..." -ForegroundColor Cyan
+Set-Location $root
 cargo build --release
 if ($LASTEXITCODE -ne 0) { Write-Host "Cargo build failed" -ForegroundColor Red; exit 1 }
 
 # --- 3. Assemble portable VoxPad-Portable folder ---
-Write-Host "[3/3] Assembling portable folder..." -ForegroundColor Cyan
+Write-Host "[2/2] Assembling portable folder..." -ForegroundColor Cyan
 Set-Location $root
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
