@@ -67,6 +67,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     // older boards reference their cover image in place: convert them before the UI loads
     crate::covers::migrate(&state);
     let ctx = build_core(state);
+    crate::commands::boards::spawn_normalization_backfill(ctx.clone());
 
     let ui = MainWindow::new()?;
     restore_geometry(&ui, &ctx);

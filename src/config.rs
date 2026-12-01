@@ -178,12 +178,15 @@ pub fn save(config: &Config) {
     }
 }
 
+/// Tests that point `VOXPAD_DATA_DIR` at their own folder must not overlap: they hold this.
+#[cfg(test)]
+pub static TEST_ENV: Mutex<()> = Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The tests point `VOXPAD_DATA_DIR` at their own folder, so they must not overlap.
-    static ENV: Mutex<()> = Mutex::new(());
+    use super::TEST_ENV as ENV;
 
     #[test]
     fn save_replaces_the_file_and_leaves_no_temp_file() {
@@ -200,6 +203,7 @@ mod tests {
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved["data"]["posX"], 321);
         assert!(!path.with_extension("json.tmp").exists());
+        std::env::remove_var("VOXPAD_DATA_DIR");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -221,6 +225,7 @@ mod tests {
         assert_eq!(config.data.tabs[0].name, "Keep me");
         assert_eq!(config.data.width, 1600);
         assert_eq!(config.schema_version, 0);
+        std::env::remove_var("VOXPAD_DATA_DIR");
         let _ = fs::remove_dir_all(&dir);
     }
 }

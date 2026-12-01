@@ -5,6 +5,7 @@ use crate::models::{Data, SortMode, Sound, Tab};
 use crate::state::AppState;
 use crate::{hotkeys, metadata};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Case-insensitive ASCII less-than for alphabetical sorting — symbols keep their natural
 /// position before letters; letters compare regardless of case. Mirrors `Helpers::iLess`.
@@ -847,38 +848,93 @@ pub fn hotkey_sequence(hotkeys_list: Vec<i32>) -> String {
     hotkeys::get_key_sequence(&hotkeys_list)
 }
 
+static BACKFILL_RUNNING: AtomicBool = AtomicBool::new(false);
+
 /// Fills in `rms`/`peak` for any sound that hasn't been analyzed yet, needed for loudness
-/// normalization. Runs on a background thread so it never blocks the caller — mirrors
-/// `ensureNormalizationAnalysis` in the old `ui.cpp`.
-fn spawn_normalization_backfill(ctx: Ctx) {
+/// normalization. Runs on a background thread and only one at a time. The files are decoded
+/// without holding the library lock, so the UI stays responsive during a long scan.
+pub fn spawn_normalization_backfill(ctx: Ctx) {
+    if BACKFILL_RUNNING.swap(true, Ordering::SeqCst) {
+        return;
+    }
     std::thread::spawn(move || {
-        let state = ctx.state();
-        if !state.settings_lock().normalize {
-            return;
-        }
-        let mut changed = false;
-        {
-            let mut data = state.data_lock();
-            for tab in data.tabs.iter_mut() {
-                for sound in tab.sounds.iter_mut() {
-                    if sound.rms.is_none() {
-                        let (rms, peak) = analyze::analyze_loudness(Path::new(&sound.path));
-                        sound.rms = Some(rms);
-                        sound.peak = Some(peak);
-                        changed = true;
-                    }
-                }
+        backfill_loudness(&ctx);
+        BACKFILL_RUNNING.store(false, Ordering::SeqCst);
+    });
+}
+
+fn backfill_loudness(ctx: &Ctx) {
+    let state = ctx.state();
+    if !state.settings_lock().normalize {
+        return;
+    }
+    let pending: Vec<(u32, String)> = {
+        let data = state.data_lock();
+        data.tabs
+            .iter()
+            .flat_map(|t| t.sounds.iter())
+            .filter(|s| s.rms.is_none())
+            .map(|s| (s.id, s.path.clone()))
+            .collect()
+    };
+    if pending.is_empty() {
+        return;
+    }
+    let analyzed: Vec<(u32, f32, f32)> = pending
+        .iter()
+        .map(|(id, path)| {
+            let (rms, peak) = analyze::analyze_loudness(Path::new(path));
+            (*id, rms, peak)
+        })
+        .collect();
+    {
+        let mut data = state.data_lock();
+        for (id, rms, peak) in analyzed {
+            if let Some(sound) = data
+                .tabs
+                .iter_mut()
+                .flat_map(|t| t.sounds.iter_mut())
+                .find(|s| s.id == id)
+            {
+                sound.rms = Some(rms);
+                sound.peak = Some(peak);
             }
         }
-        if changed {
-            state.persist();
-        }
-    });
+    }
+    state.persist();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ctx_with(tab: Tab, normalize: bool) -> Ctx {
+        let mut config = crate::models::Config::default();
+        config.data.tabs.push(tab);
+        config.settings.normalize = normalize;
+        Ctx::new(AppState::from_config(config), std::sync::Arc::new(|_| {}))
+    }
+
+    #[test]
+    fn backfill_analyzes_sounds_without_loudness_when_normalizing() {
+        let _env = crate::config::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("voxpad_backfill_{}", std::process::id()));
+        std::env::set_var("VOXPAD_DATA_DIR", &dir);
+        let ctx = ctx_with(tab(0, "b", &[], vec![sound(1, "a", &[])]), true);
+        backfill_loudness(&ctx);
+        assert!(ctx.state().data_lock().tabs[0].sounds[0].rms.is_some());
+        std::env::remove_var("VOXPAD_DATA_DIR");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn backfill_does_nothing_while_normalization_is_off() {
+        let ctx = ctx_with(tab(0, "b", &[], vec![sound(1, "a", &[])]), false);
+        backfill_loudness(&ctx);
+        assert!(ctx.state().data_lock().tabs[0].sounds[0].rms.is_none());
+    }
 
     fn sound(id: u32, name: &str, tags: &[&str]) -> Sound {
         Sound {
@@ -1161,6 +1217,9 @@ mod tests {
 
     #[test]
     fn move_sound_file_moves_managed_files_and_leaves_external_ones() {
+        let _env = crate::config::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let root = std::env::temp_dir().join(format!("voxpad-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         // an external file (not under any managed sounds folder) must not be touched
