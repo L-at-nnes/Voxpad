@@ -326,6 +326,9 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Deletes a board together with its covers and its copies of the sound files. Irreversible: the
+/// UI asks for a confirmation first. Files that were never copied into Voxpad's data folder are
+/// not touched.
 pub fn remove_tab(state: &AppState, id: u32) -> Vec<Tab> {
     let mut data = state.data_lock();
     data.tabs.retain(|t| t.id != id);
@@ -333,6 +336,7 @@ pub fn remove_tab(state: &AppState, id: u32) -> Vec<Tab> {
     drop(data);
     persist(state);
     crate::covers::remove_all(id);
+    let _ = std::fs::remove_dir_all(sounds_dir(id));
     result
 }
 
@@ -907,6 +911,27 @@ fn backfill_loudness(ctx: &Ctx) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn remove_tab_deletes_the_boards_sound_folder() {
+        let _env = crate::config::TEST_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("voxpad_remove_{}", std::process::id()));
+        std::env::set_var("VOXPAD_DATA_DIR", &dir);
+        let folder = sounds_dir(7);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("a.mp3"), b"x").unwrap();
+        let mut config = crate::models::Config::default();
+        config.data.tabs.push(tab(7, "gone", &[], vec![]));
+        config.data.tabs.push(tab(8, "stays", &[], vec![]));
+        let state = AppState::from_config(config);
+        let left = remove_tab(&state, 7);
+        assert_eq!(left.len(), 1);
+        assert!(!folder.exists());
+        std::env::remove_var("VOXPAD_DATA_DIR");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     fn ctx_with(tab: Tab, normalize: bool) -> Ctx {
         let mut config = crate::models::Config::default();
