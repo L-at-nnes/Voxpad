@@ -617,7 +617,14 @@ fn split_tag_into_board(
         return None;
     }
     let src_idx = data.tabs.iter().position(|t| t.id == src_id)?;
-    let new_id = data.tabs.iter().map(|t| t.id).max().map_or(0, |m| m + 1);
+    let new_id = data
+        .tabs
+        .iter()
+        .map(|t| t.id + 1)
+        .max()
+        .unwrap_or(0)
+        .max(data.tab_id_counter);
+    data.tab_id_counter = new_id + 1;
 
     let src = &mut data.tabs[src_idx];
     let mut moved = Vec::new();
