@@ -928,7 +928,14 @@ impl Session {
 
         // settings
         on!(on_select_output, |s, name| {
-            s.update_settings(|x| x.outputs = vec![name.to_string()]);
+            // clicking a device adds it to the outputs, clicking it again removes it
+            s.update_settings(|x| {
+                if let Some(pos) = x.outputs.iter().position(|o| *o == name.as_str()) {
+                    x.outputs.remove(pos);
+                } else {
+                    x.outputs.push(name.to_string());
+                }
+            });
         });
         on!(on_refresh_outputs, |s| s.refresh_outputs());
         on!(on_install_vb, |s| s.install_vb());

@@ -14,11 +14,8 @@ pub fn play_sound(ctx: &Ctx, id: u32, no_repeat: bool) -> Option<PlayingSound> {
     };
 
     let settings = state.settings_lock().clone();
-    let remote_device = settings.outputs.first().map(|s| s.as_str());
 
-    let result = ctx
-        .engine()?
-        .play(tab_id, &sound, &settings, remote_device, no_repeat);
+    let result = ctx.engine()?.play(tab_id, &sound, &settings, no_repeat);
     if result.is_none() {
         log::warn!("Failed to play sound {id}");
     }

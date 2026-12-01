@@ -103,14 +103,7 @@ impl HotkeyManager {
                     // which would kill every global hotkey until the app is restarted. Hand the
                     // decode+play off to its own thread instead.
                     std::thread::spawn(move || {
-                        let remote_device_name = settings.outputs.first().cloned();
-                        engine.play(
-                            tab_id,
-                            &sound,
-                            &settings,
-                            remote_device_name.as_deref(),
-                            false,
-                        );
+                        engine.play(tab_id, &sound, &settings, false);
                     });
                 }
             }

@@ -178,8 +178,9 @@ impl AudioEngine {
     }
 
     /// Plays `sound`, fading out whatever was playing in `tab_id` first (see `PlaybackControl`
-    /// docs) so back-to-back plays crossfade instead of cutting. `remote_device_name`, if set
-    /// (from `Settings.outputs`), duplicates playback to a second device (e.g. VB-Cable).
+    /// docs) so back-to-back plays crossfade instead of cutting. The devices in
+    /// `Settings.outputs` get a copy of the sound too (e.g. VB-Cable, a headset), except the
+    /// default device, which always plays.
     /// `force_no_repeat` overrides both the sound's own loop override and the global "loop
     /// everywhere" default — used by shuffle, where looping the same sound forever would
     /// silently defeat "advance to a new random sound" (looks identical to shuffle just
@@ -189,12 +190,10 @@ impl AudioEngine {
         tab_id: u32,
         sound: &Sound,
         settings: &Settings,
-        remote_device_name: Option<&str>,
         force_no_repeat: bool,
     ) -> Option<PlayingSound> {
         self.pending_plays.fetch_add(1, Ordering::SeqCst);
-        let result =
-            self.play_serialized(tab_id, sound, settings, remote_device_name, force_no_repeat);
+        let result = self.play_serialized(tab_id, sound, settings, force_no_repeat);
         self.pending_plays.fetch_sub(1, Ordering::SeqCst);
         if result.is_none() {
             // The previous sound was already faded out for nothing; its stop_complete may have
@@ -209,7 +208,6 @@ impl AudioEngine {
         tab_id: u32,
         sound: &Sound,
         settings: &Settings,
-        remote_device_name: Option<&str>,
         force_no_repeat: bool,
     ) -> Option<PlayingSound> {
         let _play_guard = self.play_lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -230,14 +228,17 @@ impl AudioEngine {
 
         let local_device = devices::default_output_device()?;
         let local_name = local_device.name().ok();
-        let remote_device = devices::remote_target(local_name.as_deref(), remote_device_name)
-            .and_then(devices::find_output_device);
+        let remote_devices: Vec<cpal::Device> =
+            devices::remote_targets(local_name.as_deref(), &settings.outputs)
+                .into_iter()
+                .filter_map(devices::find_output_device)
+                .collect();
 
         log::info!(
             "play(id={id}, tab_id={tab_id}, sound_id={}, total_frames={total_frames}, sample_rate={sample_rate}, \
-             repeat={repeat}, has_remote={})",
+             repeat={repeat}, remotes={})",
             sound.id,
-            remote_device.is_some()
+            remote_devices.len()
         );
 
         let thread_samples = samples.clone();
@@ -254,18 +255,21 @@ impl AudioEngine {
                 id,
                 thread_event_tx,
             );
-            let remote_stream = remote_device.and_then(|d| {
-                build_stream(
-                    &d,
-                    thread_samples,
-                    sample_rate,
-                    total_frames,
-                    thread_control,
-                    false,
-                    id,
-                    sync_channel(1).0,
-                )
-            });
+            let remote_streams: Vec<_> = remote_devices
+                .iter()
+                .filter_map(|d| {
+                    build_stream(
+                        d,
+                        thread_samples.clone(),
+                        sample_rate,
+                        total_frames,
+                        thread_control.clone(),
+                        false,
+                        id,
+                        sync_channel(1).0,
+                    )
+                })
+                .collect();
 
             let mut opened = local_stream.is_some();
             if !opened {
@@ -278,7 +282,7 @@ impl AudioEngine {
                     opened = false;
                 }
             }
-            if let Some(s) = &remote_stream {
+            for s in &remote_streams {
                 let _ = s.play();
             }
             // tell `play` whether the sound is really audible before it is announced as playing

@@ -77,7 +77,7 @@ Keybinds are global and keep working while Voxpad is minimized to the tray. Clic
 
 | Setting | Effect |
 |---|---|
-| Output device | The second output, usually the virtual mic. Your own speakers (the system default device) always play too, so you hear what others hear. Choosing the default device here does not play it twice. |
+| Output device | Extra outputs, usually the virtual mic: click devices to add or remove them, any number at once. Your own speakers (the system default device) always play too, so you hear what others hear. Ticking the default device here does not play it twice. |
 | VB-Cable | Detects the driver and installs it from the bundled installer. |
 | Minimize to tray on close | Closing the window hides Voxpad instead of quitting. |
 | Launch on Windows startup | Starts Voxpad minimized to the tray. The registry entry is rewritten to the current folder on each launch, so moving the folder is safe. |

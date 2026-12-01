@@ -145,7 +145,7 @@ component SettingsDialog inherits Modal {
                     }
                 }
                 Hint {
-                    text: "Where triggered sounds are sent (pick your virtual cable to be heard in voice chat). Your default device always plays too, so you can monitor.";
+                    text: "Extra devices that get every sound (pick your virtual cable to be heard in voice chat; pick as many as you like). Your default device always plays too, so you can monitor.";
                 }
                 for o in Store.outputs: PickRow {
                     text: o.name;

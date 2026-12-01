@@ -48,15 +48,20 @@ pub fn find_output_device(name: &str) -> Option<cpal::Device> {
         .find(|d| d.name().map(|n| n == name).unwrap_or(false))
 }
 
-/// The second output to feed, if any: the one the user picked unless it is the local device
+/// The extra outputs to feed: the ones the user picked, once each, minus the local device
 /// itself, which would play every sound twice on the same hardware.
-pub fn remote_target<'a>(local: Option<&str>, wanted: Option<&'a str>) -> Option<&'a str> {
-    let wanted = wanted?;
-    if local == Some(wanted) {
-        log::warn!("the chosen output is the default device, not playing the sound twice on it");
-        return None;
+pub fn remote_targets<'a>(local: Option<&str>, wanted: &'a [String]) -> Vec<&'a str> {
+    let mut targets: Vec<&str> = Vec::new();
+    for name in wanted {
+        if local == Some(name.as_str()) {
+            log::warn!(
+                "the output {name} is the default device, not playing the sound twice on it"
+            );
+        } else if !targets.contains(&name.as_str()) {
+            targets.push(name);
+        }
     }
-    Some(wanted)
+    targets
 }
 
 pub fn default_output_device() -> Option<cpal::Device> {
@@ -65,16 +70,29 @@ pub fn default_output_device() -> Option<cpal::Device> {
 
 #[cfg(test)]
 mod tests {
-    use super::remote_target;
+    use super::remote_targets;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
 
     #[test]
-    fn the_remote_output_is_skipped_when_it_is_the_local_device() {
-        assert_eq!(remote_target(Some("Speakers"), Some("Speakers")), None);
+    fn the_local_device_is_never_an_extra_output() {
+        let wanted = names(&["Speakers", "CABLE", "Headset"]);
         assert_eq!(
-            remote_target(Some("Speakers"), Some("CABLE")),
-            Some("CABLE")
+            remote_targets(Some("Speakers"), &wanted),
+            vec!["CABLE", "Headset"]
         );
-        assert_eq!(remote_target(Some("Speakers"), None), None);
-        assert_eq!(remote_target(None, Some("CABLE")), Some("CABLE"));
+        assert_eq!(
+            remote_targets(None, &wanted),
+            vec!["Speakers", "CABLE", "Headset"]
+        );
+    }
+
+    #[test]
+    fn an_output_listed_twice_is_fed_once() {
+        let wanted = names(&["CABLE", "CABLE"]);
+        assert_eq!(remote_targets(Some("Speakers"), &wanted), vec!["CABLE"]);
+        assert!(remote_targets(Some("Speakers"), &[]).is_empty());
     }
 }

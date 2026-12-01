@@ -355,3 +355,15 @@ fn dropping_files_without_a_board_explains_what_to_do() {
         .import_dropped(vec![std::path::PathBuf::from("song.mp3")]);
     assert!(store.get_toast().contains("Create a soundboard"));
 }
+
+#[test]
+fn output_devices_are_toggled_one_by_one_and_several_can_be_picked() {
+    let h = harness("outputs");
+    let actions = h.ui.global::<Actions>();
+    let outputs = |h: &Harness| h.ctx.state().settings_lock().outputs.clone();
+    actions.invoke_select_output("CABLE".into());
+    actions.invoke_select_output("Headset".into());
+    assert_eq!(outputs(&h), vec!["CABLE", "Headset"]);
+    actions.invoke_select_output("CABLE".into());
+    assert_eq!(outputs(&h), vec!["Headset"]);
+}

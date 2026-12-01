@@ -57,7 +57,7 @@ New here? Read the [getting started guide](docs/getting-started.md).
 | **Views** | Cards, List or Album per board (albums come from the files' tags), six zoom levels. |
 | **Tags** | Tag sounds and filter any board by tag, including a live *No tag* filter. Turn a tag into its own soundboard, merge a soundboard into another one as a tag, or move a tag with its sounds to another board. |
 | **Hotkeys** | Per-sound global keybinds that work while minimized to the tray. |
-| **Audio routing** | Monitor on your default device and feed a virtual mic at the same time, loudness normalization with an adjustable strength. |
+| **Audio routing** | Monitor on your default device and feed one or several more at the same time (a virtual mic, a headset), loudness normalization with an adjustable strength. |
 
 The full tour is in the [usage guide](docs/usage.md).
 
