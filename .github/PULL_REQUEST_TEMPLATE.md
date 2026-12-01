@@ -8,6 +8,7 @@
 
 ## Checklist
 
+- [ ] `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings` pass
+- [ ] `cargo test` passes
 - [ ] `./build.ps1` succeeds
-- [ ] `cargo test` passes in the repository root
 - [ ] Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)

@@ -23,7 +23,7 @@
 
 Most soundboards are either a bloated voice-changer suite or a barebones file list. Voxpad sits in between: a dark, dense interface built for long sessions in the tray, and nothing that gets between a keypress and the sound.
 
-- **Instant.** Playback runs on a native Rust audio engine.
+- **Instant.** The whole app is native: a Rust audio engine and a [Slint](https://slint.dev/) interface, no web view, a small memory footprint.
 - **Global hotkeys.** Bind a sound to a key combination; it fires while you are in-game and Voxpad is minimized.
 - **Heard by others.** Route sounds to a virtual microphone (VB-Cable) so they come through in Discord, games or any voice app, while you keep monitoring on your own speakers.
 - **Portable.** One folder, no installer. Copy it to a USB stick and carry on.
@@ -43,7 +43,7 @@ Most soundboards are either a bloated voice-changer suite or a barebones file li
 
 Grab the latest `VoxPad-vX.Y.Z-windows-x64-portable.zip` from the [Releases](https://github.com/L-at-nnes/Voxpad/releases/latest) page, extract it anywhere, and run `voxpad.exe`.
 
-Requires Windows 10 or 11 (x64) and the WebView2 runtime (already present on Windows 11). To be heard by other people you also need [VB-Cable](https://vb-audio.com/Cable/); Voxpad can install it for you from **Settings → VB-Cable**.
+Requires Windows 10 or 11 (x64). To be heard by other people you also need [VB-Cable](https://vb-audio.com/Cable/); Voxpad can install it for you from **Settings → VB-Cable**.
 
 New here? Read the [getting started guide](docs/getting-started.md).
 
@@ -51,19 +51,19 @@ New here? Read the [getting started guide](docs/getting-started.md).
 
 | | |
 |---|---|
-| **Soundboards** | Any number of boards, reordered by drag and drop, each with a cover image (a thumbnail is generated for the rail) or a gradient generated from its name. |
+| **Soundboards** | Any number of boards, reordered from the right-click menu, each with a cover image (a thumbnail is generated for the rail) or a gradient generated from its name. |
 | **Import** | Add a folder or individual `.mp3`, `.wav` and `.flac` files. Imports are deduplicated by content; a refresh button re-scans known folders for new files only. |
 | **Playback** | One sound at a time per board, optional loop, queue, history with previous/next, seek, infinite shuffle with a short crossfade, and *Play all* to play every sound of a board once, in order or shuffled. |
 | **Views** | Cards, List or Album per board (albums come from the files' tags), six zoom levels. |
 | **Tags** | Tag sounds and filter any board by tag, including a live *No tag* filter. Turn a tag into its own soundboard, merge a soundboard into another one as a tag, or move a tag with its sounds to another board. |
 | **Hotkeys** | Per-sound global keybinds that work while minimized to the tray. |
-| **Audio routing** | Pick one or several output devices (monitoring and virtual mic), loudness normalization with an adjustable strength. |
+| **Audio routing** | Monitor on your default device and feed a virtual mic at the same time, loudness normalization with an adjustable strength. |
 
 The full tour is in the [usage guide](docs/usage.md).
 
 ## Building from source
 
-You need [Rust](https://rustup.rs/) (stable), Node.js 18+, and on Windows the MSVC build tools.
+You need [Rust](https://rustup.rs/) (stable) and, on Windows, the MSVC build tools.
 
 ```powershell
 git clone https://github.com/L-at-nnes/Voxpad.git
@@ -71,9 +71,9 @@ cd Voxpad
 .\build.ps1
 ```
 
-The script builds the frontend and the backend, then assembles a self-contained `VoxPad-Portable/` folder next to the script (executable plus the VB-Cable installer). More detail, including the dev loop, in [docs/building.md](docs/building.md).
+The script runs `cargo build --release`, then assembles a self-contained `VoxPad-Portable/` folder next to the script (executable plus the VB-Cable installer). More detail, including the dev loop, in [docs/building.md](docs/building.md).
 
-Linux (X11) can be built from source with the [Tauri prerequisites](https://tauri.app/start/prerequisites/), but it is not packaged and is less tested than Windows.
+Linux (X11) can be built from source with `cargo build --release` (you need the usual X11, Wayland, fontconfig and ALSA development packages), but it is not packaged and is less tested than Windows.
 
 ## Contributing
 
@@ -81,6 +81,6 @@ Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](C
 
 ## Credits and license
 
-Voxpad started as a rework of [Soundux](https://github.com/Soundux/Soundux) and has since been rewritten around a Rust + [Tauri](https://tauri.app/) backend. It is not affiliated with Soundux. VB-Cable is a product of [VB-Audio](https://vb-audio.com/); Voxpad does not modify it.
+Voxpad started as a rework of [Soundux](https://github.com/Soundux/Soundux) and has since been rewritten in Rust with a native [Slint](https://slint.dev/) interface. It is not affiliated with Soundux. VB-Cable is a product of [VB-Audio](https://vb-audio.com/); Voxpad does not modify it.
 
-Released under the [GPL-3.0](LICENSE).
+The interface uses [Slint](https://slint.dev/), which is available under the GPL-3.0; Voxpad takes that option, which is why the project as a whole is released under the [GPL-3.0](LICENSE). Slint is not used under its royalty-free or commercial licenses.

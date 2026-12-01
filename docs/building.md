@@ -4,10 +4,9 @@
 
 | Tool | Notes |
 |---|---|
-| [Rust](https://rustup.rs/) | Stable toolchain, 1.77 or newer. |
-| Node.js | 18 or newer, with npm. |
-| Windows | MSVC build tools and the WebView2 runtime (preinstalled on Windows 11). |
-| Linux | The packages listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/). |
+| [Rust](https://rustup.rs/) | Stable toolchain, 1.95 or newer. |
+| Windows | MSVC build tools. Nothing else: the interface is compiled into the executable. |
+| Linux | A C toolchain and the X11/Wayland, fontconfig and ALSA development packages. |
 
 ## Portable build (Windows)
 
@@ -17,43 +16,39 @@
 
 The script:
 
-1. installs the frontend dependencies if needed and builds `ui-src/`;
-2. builds the Rust backend in release mode (the frontend bundle is embedded in the executable);
-3. assembles `VoxPad-Portable/` with `voxpad.exe` and the VB-Cable installer, downloaded once from VB-Audio and cached under `src-tauri/target/`.
+1. builds the app with `cargo build --release` (the Slint interface is compiled into the executable);
+2. assembles `VoxPad-Portable/` with `voxpad.exe` and the VB-Cable installer, downloaded once from VB-Audio and cached under `target/`.
 
 If the download fails the build still succeeds, only the in-app VB-Cable install is unavailable. `VoxPad-Portable/` is git-ignored.
 
 ## Development loop
 
 ```powershell
-cd ui-src
-npm install
-npm run build        # rebuild after every UI change
-
-cd ..\src-tauri
-cargo install tauri-cli --version "^2"   # once
-cargo tauri dev
+cargo run
 ```
 
-The frontend is served from `ui-src/dist`, so UI changes need `npm run build` before they show up.
+The Slint files in `ui/` are compiled by `build.rs` on every build, so there is no separate frontend step. Data is stored in `data/` next to the executable (`target/debug/data/` in dev); set `VOXPAD_DATA_DIR` to use another folder.
 
 ## Tests and checks
 
 ```powershell
-cd src-tauri; cargo test        # backend
-cd ui-src;    npm run lint      # frontend lint
-cd ui-src;    npm run test:unit # frontend unit tests
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test                          # core logic and the headless UI tests
+cargo run --example screenshots     # regenerates docs/images/*.png from the demo library
 ```
+
+The UI tests render the real windows with Slint's software renderer, without a display or an audio device.
 
 ## Releases
 
-Every push to `main` and every pull request runs the CI workflow (portable build plus `cargo test`).
+Every push to `main` and every pull request runs the CI workflow (format, clippy, tests, portable build).
 
-Releases are built by GitHub Actions. Pushing a tag that starts with `v` builds the portable package on Windows, runs the Rust tests (a failing test stops the release) and attaches the zip to a GitHub release:
+Releases are built by GitHub Actions. Pushing a tag that starts with `v` runs the tests (a failing test stops the release), builds the portable package on Windows and attaches the zip to a GitHub release:
 
 ```powershell
 git tag v0.3.0
 git push origin v0.3.0
 ```
 
-Bump `version` in `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first so the binary and the tag agree.
+Bump `version` in `Cargo.toml` first so the binary and the tag agree.

@@ -22,10 +22,9 @@ cd Voxpad
 
 1. Fork the repository and create a branch from `main`: `git switch -c fix/short-description`.
 2. Keep the change focused. One concern per pull request, and no unrelated reformatting.
-3. Follow the style of the surrounding code, including comment density and naming. Rust code should pass `cargo fmt` and `cargo clippy`; frontend code should pass `npm run lint`.
-4. Add or update tests when behavior changes (`cargo test` in `src-tauri/`, `npm run test:unit` in `ui-src/`).
-5. For UI changes, include a screenshot in the pull request and reuse the existing tokens and `Vx*` components in `ui-src/src/styles/voxpad.scss`.
-6. User-facing strings go in `ui-src/src/locales/en.json`, never inline in components.
+3. Follow the style of the surrounding code, including comment density and naming. The code must pass `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`; CI enforces both.
+4. Add or update tests when behavior changes (`cargo test`). UI behavior is covered by headless tests in `tests/ui_smoke.rs`, which drive the real session against the demo library in `src/ui/demo.rs`.
+5. For UI changes, include a screenshot in the pull request (`cargo run --example screenshots` renders the docs images headless) and reuse the tokens in `ui/theme.slint` and the `Vx*` components in `ui/widgets.slint`.
 
 ## Commit messages
 
@@ -42,15 +41,14 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`.
 ## Pull requests
 
 - Fill in the template: what changed, how you tested it.
-- CI builds the portable package and runs the Rust tests; it must be green.
+- CI checks formatting and clippy, runs the tests and builds the portable package; it must be green.
 - Expect review comments. They are about the code, not about you.
 
 ## Good first areas
 
-- Additional audio formats (symphonia features in `src-tauri/Cargo.toml`).
-- Translations: files in `ui-src/src/locales/` are picked up automatically, but the app currently always starts in `en`, so a language setting is needed too.
+- Additional audio formats (symphonia features in `Cargo.toml`).
 - Linux polish (hotkeys and audio routing).
-- Tests for the frontend store.
+- Drag and drop: reordering boards and tags, and dropping files onto the window.
 
 ## License
 

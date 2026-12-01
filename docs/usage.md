@@ -2,7 +2,7 @@
 
 ## Soundboards
 
-The left rail lists your soundboards. `+` creates one. Drag a board up or down to put it where you want; the order is saved. A board has a name and an optional cover; without a cover, a gradient is generated from its name so every board stays recognizable.
+The left rail lists your soundboards. `+` creates one. Right-click a board and use **Move up** or **Move down** to put it where you want; the order is saved. A board has a name and an optional cover; without a cover, a gradient is generated from its name so every board stays recognizable.
 
 Right-click a board to delete it, or to **merge it into another soundboard**: pick the destination and a tag name (the board's name by default). Every sound moves there under that tag and the board is removed.
 
@@ -53,7 +53,7 @@ The toolbar switches the current board between three views:
 
 ## Tags
 
-Add tags to a sound from its inspector or the right-click menu. The tag rail filters the board: *All*, *No tag* (sounds without any tag, updated live), then your tags. Shuffle and Play all stay within the active filter. Drag a tag up or down to reorder the rail.
+Add tags to a sound from its inspector or the right-click menu. The tag rail filters the board: *All*, *No tag* (sounds without any tag, updated live), then your tags. Shuffle and Play all stay within the active filter. Right-click a tag and use **Move up** or **Move down** to reorder the rail.
 
 Right-click a tag for two actions that work across soundboards:
 
@@ -77,7 +77,7 @@ Keybinds are global and keep working while Voxpad is minimized to the tray. Clic
 
 | Setting | Effect |
 |---|---|
-| Output device | Where sounds are sent. Select several to monitor and feed the virtual mic at once. |
+| Output device | The second output, usually the virtual mic. Your own speakers (the system default device) always play too, so you hear what others hear. Choosing the default device here does not play it twice. |
 | VB-Cable | Detects the driver and installs it from the bundled installer. |
 | Minimize to tray on close | Closing the window hides Voxpad instead of quitting. |
 | Launch on Windows startup | Starts Voxpad minimized to the tray. The registry entry is rewritten to the current folder on each launch, so moving the folder is safe. |
@@ -85,4 +85,4 @@ Keybinds are global and keep working while Voxpad is minimized to the tray. Clic
 
 ## Data and backups
 
-Everything lives in `data/` next to the executable: `config.json` (boards and settings), `sounds/` (imported copies), `covers/` (cover thumbnails and banners), `trash/` (deleted sounds, when *delete to trash* is on) and `voxpad.log`. If `config.json` cannot be read, it is renamed `config_old_<timestamp>.json` instead of being overwritten.
+Everything lives in `data/` next to the executable: `config.json` (boards and settings), `sounds/` (imported copies), `covers/` (cover thumbnails and banners), `trash/` (deleted sounds, when *delete to trash* is on) and `voxpad.log`. If `config.json` is not valid JSON it is renamed `config_old_<timestamp>.json`. If only part of it cannot be read, the readable part is kept and a copy of the original is saved as `config_old_<timestamp>.json`. Either way nothing is silently overwritten.
