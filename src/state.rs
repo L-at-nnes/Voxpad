@@ -38,7 +38,11 @@ impl AppState {
     pub fn persist(&self) {
         let data = self.data_lock().clone();
         let settings = self.settings_lock().clone();
-        config::save(&crate::models::Config { data, settings });
+        config::save(&crate::models::Config {
+            schema_version: crate::models::SCHEMA_VERSION,
+            data,
+            settings,
+        });
     }
 
     /// Poison-tolerant lock helpers, mirroring `AudioEngine`'s: a panic while holding either of

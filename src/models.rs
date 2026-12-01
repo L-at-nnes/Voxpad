@@ -145,6 +145,7 @@ pub struct Sound {
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Tab {
     /// Equal to index at creation time; stable identifier afterwards.
     pub id: u32,
@@ -250,7 +251,7 @@ impl Default for Settings {
 /// `isOnFavorites` is intentionally NOT here — the old backend never persisted it either
 /// (session-only runtime flag), see `Config::to_json` in `bindings.hpp`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct Data {
     pub tabs: Vec<Tab>,
     pub width: i32,
@@ -279,11 +280,16 @@ impl Default for Data {
     }
 }
 
+/// Layout version written to `config.json` by this build.
+pub const SCHEMA_VERSION: u32 = 1;
+
 /// Root JSON document persisted at `data/config.json`, field-compatible with the old
 /// C++ `Config` (`nlohmann::json` serialized `data` + `settings`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Config {
+    /// Bumped when the layout of `data.json` changes in a way that needs a migration.
+    pub schema_version: u32,
     pub data: Data,
     pub settings: Settings,
 }

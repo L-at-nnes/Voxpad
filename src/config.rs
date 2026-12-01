@@ -101,7 +101,15 @@ pub fn load() -> Config {
         log::info!("Config read");
     }
 
-    Config { data, settings }
+    let schema_version = root
+        .get("schemaVersion")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as u32;
+    Config {
+        schema_version,
+        data,
+        settings,
+    }
 }
 
 fn move_aside(path: &Path) {
@@ -174,12 +182,15 @@ pub fn save(config: &Config) {
 mod tests {
     use super::*;
 
+    /// The tests point `VOXPAD_DATA_DIR` at their own folder, so they must not overlap.
+    static ENV: Mutex<()> = Mutex::new(());
+
     #[test]
     fn save_replaces_the_file_and_leaves_no_temp_file() {
+        let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
         let dir = std::env::temp_dir().join(format!("voxpad_cfg_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         let path = dir.join("config.json");
-        // config_path() reads the env var, so run the whole check on one thread
         std::env::set_var("VOXPAD_DATA_DIR", &dir);
         let mut config = Config::default();
         save(&config);
@@ -189,6 +200,27 @@ mod tests {
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved["data"]["posX"], 321);
         assert!(!path.with_extension("json.tmp").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_missing_field_keeps_the_boards() {
+        let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("voxpad_cfg_load_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("VOXPAD_DATA_DIR", &dir);
+        // no soundIdCounter, width or height in `data`, and one tab without sounds
+        fs::write(
+            dir.join("config.json"),
+            r#"{"data":{"tabs":[{"id":3,"name":"Keep me"},{"id":4,"name":"Me too","sounds":[]}]}}"#,
+        )
+        .unwrap();
+        let config = load();
+        assert_eq!(config.data.tabs.len(), 2);
+        assert_eq!(config.data.tabs[0].name, "Keep me");
+        assert_eq!(config.data.width, 1600);
+        assert_eq!(config.schema_version, 0);
         let _ = fs::remove_dir_all(&dir);
     }
 }
