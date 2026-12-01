@@ -153,10 +153,15 @@ pub fn get_tabs(state: &AppState) -> Vec<Tab> {
 /// can't be read just leaves the board on its generated gradient.
 pub fn create_tab_with_cover(state: &AppState, name: String, cover: String) -> Option<Tab> {
     let mut data = state.data_lock();
-    // `tabs.len()` would collide with an existing id once any board has ever been deleted (ids
-    // aren't renumbered on delete, so len() under-counts). Basing the new id on the current max
-    // instead keeps ids unique regardless of deletion history.
-    let id = data.tabs.iter().map(|t| t.id).max().map_or(0, |m| m + 1);
+    // never below the current max + 1 (older configs have no counter), never reused after a delete
+    let id = data
+        .tabs
+        .iter()
+        .map(|t| t.id + 1)
+        .max()
+        .unwrap_or(0)
+        .max(data.tab_id_counter);
+    data.tab_id_counter = id + 1;
     let tab = Tab {
         id,
         name: if name.is_empty() {
@@ -931,6 +936,17 @@ mod tests {
         assert!(!folder.exists());
         std::env::remove_var("VOXPAD_DATA_DIR");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn board_ids_are_not_reused_after_a_delete() {
+        let state = AppState::from_config(crate::models::Config::default());
+        let first = create_tab_with_cover(&state, "a".into(), String::new()).unwrap();
+        let second = create_tab_with_cover(&state, "b".into(), String::new()).unwrap();
+        state.data_lock().tabs.retain(|t| t.id != second.id);
+        let third = create_tab_with_cover(&state, "c".into(), String::new()).unwrap();
+        assert_eq!((first.id, second.id), (0, 1));
+        assert_eq!(third.id, 2);
     }
 
     fn ctx_with(tab: Tab, normalize: bool) -> Ctx {

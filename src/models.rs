@@ -261,6 +261,8 @@ pub struct Data {
     #[serde(default = "default_pos")]
     pub pos_y: i32,
     pub sound_id_counter: u32,
+    /// Highest board id handed out plus one; never goes back, so a deleted board's id is not reused.
+    pub tab_id_counter: u32,
 }
 
 fn default_pos() -> i32 {
@@ -276,6 +278,7 @@ impl Default for Data {
             pos_x: -1,
             pos_y: -1,
             sound_id_counter: 0,
+            tab_id_counter: 0,
         }
     }
 }
