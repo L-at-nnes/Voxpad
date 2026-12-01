@@ -3,6 +3,11 @@ use crate::hotkeys::is_close_match;
 use crate::models::Sound;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// A capture nobody finished is dropped after this long, so a forgotten one cannot leave every
+/// global hotkey dead.
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Cross-platform hotkey matching/capture state machine — ported 1:1 from the old
 /// `hotkeys.cpp`'s `onKeyDown`/`onKeyUp`/`getBestMatch`/`isCloseMatch`. The actual OS-level key
@@ -15,6 +20,7 @@ pub struct HotkeyManager {
     /// while set, key events are only used to detect the completed chord, never to trigger a
     /// sound or the stop-hotkey.
     notify: AtomicBool,
+    capture_started: Mutex<Option<Instant>>,
 }
 
 impl HotkeyManager {
@@ -23,15 +29,34 @@ impl HotkeyManager {
             ctx,
             pressed_keys: Mutex::new(Vec::new()),
             notify: AtomicBool::new(false),
+            capture_started: Mutex::new(None),
         })
     }
 
     pub fn should_notify(&self, state: bool) {
         self.pressed_keys.lock().unwrap().clear();
+        *self.capture_started.lock().unwrap() = state.then(Instant::now);
         self.notify.store(state, Ordering::Relaxed);
     }
 
+    /// Ends a capture that has outlived `CAPTURE_TIMEOUT`.
+    fn expire_capture(&self) {
+        if !self.notify.load(Ordering::Relaxed) {
+            return;
+        }
+        let expired = self
+            .capture_started
+            .lock()
+            .unwrap()
+            .is_none_or(|t| t.elapsed() > CAPTURE_TIMEOUT);
+        if expired {
+            log::warn!("hotkey capture timed out, back to normal hotkeys");
+            self.should_notify(false);
+        }
+    }
+
     pub fn on_key_down(&self, key: i32) {
+        self.expire_capture();
         {
             let mut pressed = self.pressed_keys.lock().unwrap();
             if pressed.contains(&key) {
@@ -151,4 +176,34 @@ fn get_best_match<'a>(
         }
     }
     best.cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::AppState;
+    use std::sync::Arc;
+
+    fn manager() -> Arc<HotkeyManager> {
+        let ctx = Ctx::new(AppState::from_config(Default::default()), Arc::new(|_| {}));
+        HotkeyManager::new(ctx)
+    }
+
+    #[test]
+    fn a_fresh_capture_survives_key_events() {
+        let m = manager();
+        m.should_notify(true);
+        m.on_key_down(65);
+        assert!(m.notify.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn an_abandoned_capture_is_dropped_on_the_next_key() {
+        let m = manager();
+        m.should_notify(true);
+        *m.capture_started.lock().unwrap() =
+            Some(Instant::now() - CAPTURE_TIMEOUT - Duration::from_secs(1));
+        m.on_key_down(65);
+        assert!(!m.notify.load(Ordering::Relaxed));
+    }
 }
