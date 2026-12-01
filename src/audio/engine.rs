@@ -1,14 +1,15 @@
 use crate::audio::devices;
 use crate::ctx::{Ctx, Event};
-use crate::models::{PlayingSound, Settings, Sound};
+use crate::models::{ErrorCode, PlayingSound, Settings, Sound};
 use cpal::traits::{DeviceTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
 use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::mpsc::{sync_channel, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::FormatOptions;
@@ -225,6 +226,7 @@ impl AudioEngine {
 
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (stop_tx, stop_rx) = sync_channel::<()>(1);
+        let (ready_tx, ready_rx) = sync_channel::<bool>(1);
 
         let local_device = devices::default_output_device()?;
         let local_name = local_device.name().ok();
@@ -265,23 +267,44 @@ impl AudioEngine {
                 )
             });
 
-            if local_stream.is_none() {
+            let mut opened = local_stream.is_some();
+            if !opened {
                 log::error!("play(id={id}): build_stream FAILED for the local device");
             }
 
             if let Some(s) = &local_stream {
                 if let Err(e) = s.play() {
                     log::error!("play(id={id}): local_stream.play() FAILED: {e}");
+                    opened = false;
                 }
             }
             if let Some(s) = &remote_stream {
                 let _ = s.play();
+            }
+            // tell `play` whether the sound is really audible before it is announced as playing
+            let _ = ready_tx.send(opened);
+            if !opened {
+                return;
             }
 
             // Block until told to stop; dropping the streams here (end of scope) stops audio.
             let _ = stop_rx.recv();
             log::info!("play(id={id}): playback thread exiting (streams torn down)");
         });
+
+        // wait for the device to actually open: a sound announced as playing without any audio
+        // would sit in the bar until stopped by hand
+        match ready_rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(true) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                log::warn!("play(id={id}): the output device is slow to open, carrying on")
+            }
+            _ => {
+                log::error!("play(id={id}): could not open the output device");
+                self.ctx.emit(Event::Error(ErrorCode::FailedToPlay));
+                return None;
+            }
+        }
 
         self.playing_lock().insert(
             id,
