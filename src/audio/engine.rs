@@ -753,15 +753,21 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
     stopping: &mut bool,
     stop_notified: &mut bool,
 ) {
+    // A stop request is honoured even while paused: the output is already silent, so there is
+    // no fade to wait for, and without the notification the sound never leaves `playing`.
+    if !*stopping && control.should_stop.load(Ordering::SeqCst) {
+        *stopping = true;
+    }
+
     if control.paused.load(Ordering::Relaxed) {
         for s in output.iter_mut() {
             *s = S::from_sample(0.0f32);
         }
+        if *stopping && is_local && !*stop_notified {
+            *stop_notified = true;
+            let _ = finished_tx.try_send(EngineEvent::StopComplete(id));
+        }
         return;
-    }
-
-    if !*stopping && control.should_stop.load(Ordering::SeqCst) {
-        *stopping = true;
     }
     if !*stopping && !*seeking && control.should_seek.load(Ordering::SeqCst) {
         *seeking = true;
@@ -918,6 +924,41 @@ mod tests {
             Ok(_) => panic!("expected a Finished event, got a different EngineEvent"),
             Err(e) => panic!("expected a Finished event, channel empty/closed: {e:?}"),
         }
+    }
+
+    /// Stopping a paused sound must still report `StopComplete`, or it stays in `playing` forever.
+    #[test]
+    fn stop_while_paused_completes() {
+        let samples = vec![0.5f32; 20];
+        let control = PlaybackControl::new(1.0, 1.0);
+        control.paused.store(true, Ordering::Relaxed);
+        control.should_stop.store(true, Ordering::SeqCst);
+        let (tx, rx) = sync_channel::<EngineEvent>(16);
+        let (mut cursor, mut fade_gain) = (0.0f64, 1.0f32);
+        let (mut seeking, mut stopping, mut stop_notified) = (false, false, false);
+        let mut output = vec![0.0f32; 4];
+        for _ in 0..3 {
+            run_callback(
+                &mut output,
+                2,
+                &samples,
+                10,
+                1.0,
+                None,
+                1.0,
+                &control,
+                true,
+                7,
+                &tx,
+                &mut cursor,
+                &mut fade_gain,
+                &mut seeking,
+                &mut stopping,
+                &mut stop_notified,
+            );
+        }
+        assert!(matches!(rx.try_recv(), Ok(EngineEvent::StopComplete(7))));
+        assert!(rx.try_recv().is_err(), "StopComplete must be sent once");
     }
 
     /// Same, but with a long-ish fade-in still in progress when the sound ends (as happens for
