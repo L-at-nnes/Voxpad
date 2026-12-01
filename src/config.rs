@@ -1,6 +1,7 @@
 use crate::models::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Voxpad is portable: all state lives in a "data" folder next to the executable, so the
@@ -132,8 +133,14 @@ fn backup_copy(path: &Path) {
     }
 }
 
-/// Writes `data/config.json`, creating the `data/` directory if needed.
+/// Serializes writers so two saves can never interleave.
+static SAVE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Writes `data/config.json`, creating the `data/` directory if needed. The file is written to a
+/// temporary sibling and renamed over the original, so a crash mid-write leaves the previous
+/// config intact instead of a truncated one.
 pub fn save(config: &Config) {
+    let _guard = SAVE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = config_path();
     if let Some(parent) = path.parent() {
         if let Err(e) = fs::create_dir_all(parent) {
@@ -142,14 +149,46 @@ pub fn save(config: &Config) {
         }
     }
 
-    match serde_json::to_string(config) {
-        Ok(json) => {
-            if let Err(e) = fs::write(&path, json) {
-                log::error!("Failed to write config: {e}");
-            } else {
-                log::info!("Config written");
-            }
+    let json = match serde_json::to_string(config) {
+        Ok(j) => j,
+        Err(e) => {
+            log::error!("Failed to serialize config: {e}");
+            return;
         }
-        Err(e) => log::error!("Failed to serialize config: {e}"),
+    };
+    let tmp = path.with_extension("json.tmp");
+    if let Err(e) = fs::write(&tmp, json) {
+        log::error!("Failed to write config: {e}");
+        return;
+    }
+    // on Windows `rename` replaces an existing destination
+    if let Err(e) = fs::rename(&tmp, &path) {
+        log::error!("Failed to replace config: {e}");
+        let _ = fs::remove_file(&tmp);
+    } else {
+        log::info!("Config written");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn save_replaces_the_file_and_leaves_no_temp_file() {
+        let dir = std::env::temp_dir().join(format!("voxpad_cfg_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let path = dir.join("config.json");
+        // config_path() reads the env var, so run the whole check on one thread
+        std::env::set_var("VOXPAD_DATA_DIR", &dir);
+        let mut config = Config::default();
+        save(&config);
+        config.data.pos_x = 321;
+        save(&config);
+        let saved: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved["data"]["posX"], 321);
+        assert!(!path.with_extension("json.tmp").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
