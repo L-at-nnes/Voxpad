@@ -49,8 +49,10 @@ pub struct Session {
     st: RefCell<State>,
     player: RefCell<Player>,
     toast_timer: slint::Timer,
-    settings_hook: RefCell<Option<Box<dyn Fn(bool)>>>,
+    settings_hook: RefCell<Option<SettingsHook>>,
 }
+
+type SettingsHook = Box<dyn Fn(bool)>;
 
 thread_local! {
     static SESSION: RefCell<Option<Rc<Session>>> = const { RefCell::new(None) };

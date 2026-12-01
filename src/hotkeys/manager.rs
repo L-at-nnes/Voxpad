@@ -64,8 +64,7 @@ impl HotkeyManager {
                 data.tabs
                     .iter()
                     .find(|t| t.id == settings.selected_tab)
-                    .map(|t| get_best_match(t.sounds.iter(), &pressed_keys))
-                    .flatten()
+                    .and_then(|t| get_best_match(t.sounds.iter(), &pressed_keys))
             } else {
                 get_best_match(
                     data.tabs.iter().flat_map(|t| t.sounds.iter()),

@@ -296,7 +296,7 @@ impl WinSound {
 
 unsafe fn propvariant_to_string(v: &PROPVARIANT) -> Option<String> {
     let inner = &v.as_raw().Anonymous.Anonymous;
-    if inner.vt != VT_LPWSTR.0 as u16 {
+    if inner.vt != VT_LPWSTR.0 {
         return None;
     }
     let ptr = inner.Anonymous.pwszVal;
@@ -308,7 +308,7 @@ unsafe fn propvariant_to_string(v: &PROPVARIANT) -> Option<String> {
 
 unsafe fn propvariant_bool(v: &PROPVARIANT) -> Option<bool> {
     let inner = &v.as_raw().Anonymous.Anonymous;
-    if inner.vt != VT_BOOL.0 as u16 {
+    if inner.vt != VT_BOOL.0 {
         return None;
     }
     Some(inner.Anonymous.boolVal != 0)
@@ -317,7 +317,7 @@ unsafe fn propvariant_bool(v: &PROPVARIANT) -> Option<bool> {
 fn propvariant_from_bool(state: bool) -> PROPVARIANT {
     unsafe {
         let mut raw: windows::core::imp::PROPVARIANT = std::mem::zeroed();
-        raw.Anonymous.Anonymous.vt = VT_BOOL.0 as u16;
+        raw.Anonymous.Anonymous.vt = VT_BOOL.0;
         raw.Anonymous.Anonymous.Anonymous.boolVal = if state { -1 } else { 0 };
         PROPVARIANT::from_raw(raw)
     }
@@ -327,7 +327,7 @@ fn propvariant_from_string(s: &str) -> PROPVARIANT {
     unsafe {
         let mut wide: Vec<u16> = s.encode_utf16().chain(std::iter::once(0)).collect();
         let mut raw: windows::core::imp::PROPVARIANT = std::mem::zeroed();
-        raw.Anonymous.Anonymous.vt = VT_LPWSTR.0 as u16;
+        raw.Anonymous.Anonymous.vt = VT_LPWSTR.0;
         // CoTaskMemAlloc-free leak here is intentionally accepted (matches the old `new
         // wchar_t[]` leak in `winsound.cpp`'s `playbackThrough` — SetValue copies the string).
         let ptr = wide.as_mut_ptr();

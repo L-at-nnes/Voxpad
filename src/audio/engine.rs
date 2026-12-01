@@ -587,11 +587,7 @@ fn decode_to_stereo(path: &Path) -> Option<(Vec<f32>, u32, u64)> {
         .ok()?;
 
     let mut stereo: Vec<f32> = Vec::new();
-    loop {
-        let packet = match format.next_packet() {
-            Ok(p) => p,
-            Err(_) => break,
-        };
+    while let Ok(packet) = format.next_packet() {
         if packet.track_id() != track_id {
             continue;
         }

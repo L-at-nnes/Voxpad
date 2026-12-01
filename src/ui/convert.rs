@@ -15,7 +15,7 @@ fn hash(name: &str) -> u32 {
 /// A calm flat colour for a board without a cover: warm or violet, picked from the name.
 pub fn board_tint(name: &str) -> Color {
     let h = hash(if name.is_empty() { "voxpad" } else { name });
-    let hue = if h % 2 == 0 {
+    let hue = if h.is_multiple_of(2) {
         15.0 + (h >> 3) as f32 % 45.0
     } else {
         290.0 + (h >> 3) as f32 % 50.0

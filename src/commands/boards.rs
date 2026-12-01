@@ -15,11 +15,9 @@ fn i_less(a: &str, b: &str) -> std::cmp::Ordering {
 pub fn sort_sounds(sounds: &mut [Sound], mode: SortMode) {
     match mode {
         SortMode::ModifiedDateDescending => {
-            sounds.sort_by(|a, b| b.modified_date.cmp(&a.modified_date))
+            sounds.sort_by_key(|s| std::cmp::Reverse(s.modified_date))
         }
-        SortMode::ModifiedDateAscending => {
-            sounds.sort_by(|a, b| a.modified_date.cmp(&b.modified_date))
-        }
+        SortMode::ModifiedDateAscending => sounds.sort_by_key(|a| a.modified_date),
         SortMode::AlphabeticalDescending => sounds.sort_by(|a, b| i_less(&b.name, &a.name)),
         SortMode::AlphabeticalAscending => sounds.sort_by(|a, b| i_less(&a.name, &b.name)),
     }

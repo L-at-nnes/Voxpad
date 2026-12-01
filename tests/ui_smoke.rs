@@ -124,7 +124,7 @@ fn switching_board_resets_the_selection_and_the_filter() {
     actions.invoke_select_sound(3);
     assert!(store.get_has_selection());
     assert_eq!(store.get_sel_name(), "Rimshot");
-    assert_eq!(store.get_sel_hotkey().is_empty(), false);
+    assert!(!store.get_sel_hotkey().is_empty());
 
     actions.invoke_select_board(1);
     assert_eq!(store.get_board_name(), "Games");

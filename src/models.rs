@@ -8,75 +8,55 @@ use serde_repr::{Deserialize_repr, Serialize_repr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum SortMode {
     ModifiedDateAscending = 0,
     ModifiedDateDescending = 1,
+    #[default]
     AlphabeticalAscending = 2,
     AlphabeticalDescending = 3,
 }
 
-impl Default for SortMode {
-    fn default() -> Self {
-        SortMode::AlphabeticalAscending
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum Theme {
+    #[default]
     System = 0,
     Dark = 1,
     Light = 2,
 }
 
-impl Default for Theme {
-    fn default() -> Self {
-        Theme::System
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum ViewMode {
+    #[default]
     List = 0,
     Grid = 1,
     EmulatedLaunchpad = 2,
-}
-
-impl Default for ViewMode {
-    fn default() -> Self {
-        ViewMode::List
-    }
 }
 
 /// How a soundboard's sounds are displayed — per-tab, independent of the old unused global
 /// `Settings.viewMode` (list/grid/emulated-launchpad) above.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum TabViewMode {
+    #[default]
     Cards = 0,
     List = 1,
     Album = 2,
 }
 
-impl Default for TabViewMode {
-    fn default() -> Self {
-        TabViewMode::Cards
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
+#[derive(Default)]
 pub enum BackendType {
     None = 0,
     PipeWire = 1,
+    #[default]
     PulseAudio = 2,
-}
-
-impl Default for BackendType {
-    fn default() -> Self {
-        BackendType::PulseAudio
-    }
 }
 
 /// Error codes surfaced to the frontend via the `error` event (mirrors `Enums::ErrorCode`).
