@@ -1,6 +1,6 @@
 use crate::ctx::{Ctx, Event};
 use crate::hotkeys::is_close_match;
-use crate::models::Sound;
+use crate::models::{Settings, Sound, Tab};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -83,20 +83,7 @@ impl HotkeyManager {
             return;
         }
 
-        let best_match = {
-            let data = state.data_lock();
-            if settings.tab_hotkeys_only {
-                data.tabs
-                    .iter()
-                    .find(|t| t.id == settings.selected_tab)
-                    .and_then(|t| get_best_match(t.sounds.iter(), &pressed_keys))
-            } else {
-                get_best_match(
-                    data.tabs.iter().flat_map(|t| t.sounds.iter()),
-                    &pressed_keys,
-                )
-            }
-        };
+        let best_match = pick_sound(&state.data_lock().tabs, &settings, &pressed_keys);
 
         if let Some(sound) = best_match {
             if let Some(engine) = self.ctx.engine() {
@@ -151,6 +138,17 @@ impl HotkeyManager {
     }
 }
 
+/// The sound a chord triggers: among the current board's sounds when `tab_hotkeys_only` is on,
+/// among all of them otherwise. `selected_tab` is the position of the board in the list, not its id.
+fn pick_sound(tabs: &[Tab], settings: &Settings, pressed_keys: &[i32]) -> Option<Sound> {
+    if settings.tab_hotkeys_only {
+        tabs.get(settings.selected_tab as usize)
+            .and_then(|t| get_best_match(t.sounds.iter(), pressed_keys))
+    } else {
+        get_best_match(tabs.iter().flat_map(|t| t.sounds.iter()), pressed_keys)
+    }
+}
+
 /// Finds the sound whose hotkey chord best matches `pressed_keys`: an exact match wins
 /// outright; otherwise the shortest chord that's a subset of what's held down. Mirrors
 /// `getBestMatch` in the old `hotkeys.cpp`.
@@ -187,6 +185,35 @@ mod tests {
     fn manager() -> Arc<HotkeyManager> {
         let ctx = Ctx::new(AppState::from_config(Default::default()), Arc::new(|_| {}));
         HotkeyManager::new(ctx)
+    }
+
+    fn tab(id: u32, sound_id: u32, key: i32) -> Tab {
+        Tab {
+            id,
+            sounds: vec![Sound {
+                id: sound_id,
+                hotkeys: vec![key],
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn current_board_hotkeys_follow_the_position_not_the_id() {
+        // board ids 5 and 9 sit at positions 0 and 1 after the board 0 was deleted
+        let tabs = vec![tab(5, 1, 65), tab(9, 2, 65)];
+        let settings = Settings {
+            tab_hotkeys_only: true,
+            selected_tab: 1,
+            ..Default::default()
+        };
+        assert_eq!(pick_sound(&tabs, &settings, &[65]).map(|s| s.id), Some(2));
+        let all = Settings {
+            selected_tab: 1,
+            ..Default::default()
+        };
+        assert_eq!(pick_sound(&tabs, &all, &[65]).map(|s| s.id), Some(1));
     }
 
     #[test]
