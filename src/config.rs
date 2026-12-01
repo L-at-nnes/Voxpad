@@ -76,7 +76,9 @@ pub fn load() -> Config {
         .get("data")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_else(|| {
-            log::warn!("Failed to parse config `data` (sound library) — starting with an empty library");
+            log::warn!(
+                "Failed to parse config `data` (sound library) — starting with an empty library"
+            );
             recovered_partially = true;
             Default::default()
         });

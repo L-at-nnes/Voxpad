@@ -41,7 +41,10 @@ pub struct BoardPlay {
 pub enum Next {
     /// `no_repeat`: shuffle must never loop its pick, a looping sound would never finish and
     /// the auto-advance chain would freeze.
-    Play { sound: u32, no_repeat: bool },
+    Play {
+        sound: u32,
+        no_repeat: bool,
+    },
     Idle,
 }
 
@@ -62,7 +65,10 @@ impl Default for Player {
 
 impl Player {
     pub fn with_seed(seed: u64) -> Self {
-        Player { boards: HashMap::new(), rng: seed | 1 }
+        Player {
+            boards: HashMap::new(),
+            rng: seed | 1,
+        }
     }
 
     fn next_random(&mut self) -> u64 {
@@ -139,12 +145,18 @@ impl Player {
         let b = self.board(board);
         if let Some(next) = b.queue.pop_front() {
             b.history.push(finished);
-            return Next::Play { sound: next, no_repeat: false };
+            return Next::Play {
+                sound: next,
+                no_repeat: false,
+            };
         }
         if b.shuffle {
             b.history.push(finished);
             return match self.pick_random(pool, Some(finished)) {
-                Some(sound) => Next::Play { sound, no_repeat: true },
+                Some(sound) => Next::Play {
+                    sound,
+                    no_repeat: true,
+                },
                 None => Next::Idle,
             };
         }
@@ -155,7 +167,8 @@ impl Player {
     }
 
     pub fn can_skip_next(&self, board: u32, pool_len: usize) -> bool {
-        self.get(board).is_some_and(|b| !b.queue.is_empty() || (b.shuffle && pool_len > 0))
+        self.get(board)
+            .is_some_and(|b| !b.queue.is_empty() || (b.shuffle && pool_len > 0))
     }
 
     pub fn can_skip_previous(&self, board: u32) -> bool {
@@ -164,7 +177,9 @@ impl Player {
 
     /// "Next": the head of the queue, or a random pick while shuffling.
     pub fn skip_next(&mut self, board: u32, pool: &[u32]) -> Next {
-        let current = self.get(board).and_then(|b| b.playing.as_ref().map(|p| p.sound.id));
+        let current = self
+            .get(board)
+            .and_then(|b| b.playing.as_ref().map(|p| p.sound.id));
         let b = self.board(board);
         let (sound, no_repeat) = if let Some(head) = b.queue.pop_front() {
             (head, false)
@@ -185,11 +200,16 @@ impl Player {
     /// "Previous": the last sound of the history; the one playing goes back to the queue head.
     pub fn skip_previous(&mut self, board: u32) -> Next {
         let b = self.board(board);
-        let Some(prev) = b.history.pop() else { return Next::Idle };
+        let Some(prev) = b.history.pop() else {
+            return Next::Idle;
+        };
         if let Some(cur) = b.playing.as_ref().map(|p| p.sound.id) {
             b.queue.push_front(cur);
         }
-        Next::Play { sound: prev, no_repeat: false }
+        Next::Play {
+            sound: prev,
+            no_repeat: false,
+        }
     }
 
     pub fn add_to_queue(&mut self, board: u32, sound: u32) {
@@ -211,11 +231,20 @@ impl Player {
 
     /// "Play all": returns the sound to start now; the others are queued behind it. Cancels
     /// shuffle (it would pick up again once the queue runs dry).
-    pub fn start_play_all(&mut self, board: u32, sounds: Vec<u32>, shuffle_order: bool) -> Option<u32> {
+    pub fn start_play_all(
+        &mut self,
+        board: u32,
+        sounds: Vec<u32>,
+        shuffle_order: bool,
+    ) -> Option<u32> {
         if sounds.is_empty() {
             return None;
         }
-        let ordered = if shuffle_order { self.shuffled(sounds) } else { sounds };
+        let ordered = if shuffle_order {
+            self.shuffled(sounds)
+        } else {
+            sounds
+        };
         let b = self.board(board);
         b.shuffle = false;
         let mut iter = ordered.into_iter();
@@ -226,11 +255,20 @@ impl Player {
     }
 
     /// Plays a set of sounds through the queue (an album): first now, the rest behind it.
-    pub fn start_sequence(&mut self, board: u32, sounds: Vec<u32>, shuffle_order: bool) -> Option<u32> {
+    pub fn start_sequence(
+        &mut self,
+        board: u32,
+        sounds: Vec<u32>,
+        shuffle_order: bool,
+    ) -> Option<u32> {
         if sounds.is_empty() {
             return None;
         }
-        let ordered = if shuffle_order { self.shuffled(sounds) } else { sounds };
+        let ordered = if shuffle_order {
+            self.shuffled(sounds)
+        } else {
+            sounds
+        };
         let mut iter = ordered.into_iter();
         let first = iter.next();
         self.board(board).queue = iter.collect();
@@ -297,7 +335,11 @@ mod tests {
             read_in_ms: 0,
             paused: false,
             repeat: false,
-            sound: Sound { id, name: format!("s{id}"), ..Default::default() },
+            sound: Sound {
+                id,
+                name: format!("s{id}"),
+                ..Default::default()
+            },
         }
     }
 
@@ -306,7 +348,13 @@ mod tests {
         let mut p = Player::with_seed(1);
         p.add_to_queue(0, 2);
         p.add_to_queue(0, 3);
-        assert_eq!(p.on_finished(0, 1, &[1, 2, 3]), Next::Play { sound: 2, no_repeat: false });
+        assert_eq!(
+            p.on_finished(0, 1, &[1, 2, 3]),
+            Next::Play {
+                sound: 2,
+                no_repeat: false
+            }
+        );
         assert_eq!(p.get(0).unwrap().history, vec![1]);
         assert_eq!(p.get(0).unwrap().queue, VecDeque::from(vec![3]));
     }
@@ -340,7 +388,13 @@ mod tests {
     fn shuffle_with_a_single_sound_repeats_it_rather_than_stopping() {
         let mut p = Player::with_seed(7);
         p.board(0).shuffle = true;
-        assert_eq!(p.on_finished(0, 5, &[5]), Next::Play { sound: 5, no_repeat: true });
+        assert_eq!(
+            p.on_finished(0, 5, &[5]),
+            Next::Play {
+                sound: 5,
+                no_repeat: true
+            }
+        );
     }
 
     #[test]
@@ -358,7 +412,13 @@ mod tests {
         p.on_played(0, snd(1));
         p.on_played(0, snd(2));
         assert!(p.can_skip_previous(0));
-        assert_eq!(p.skip_previous(0), Next::Play { sound: 1, no_repeat: false });
+        assert_eq!(
+            p.skip_previous(0),
+            Next::Play {
+                sound: 1,
+                no_repeat: false
+            }
+        );
         assert_eq!(p.get(0).unwrap().queue, VecDeque::from(vec![2]));
         assert!(!p.can_skip_previous(0));
         assert_eq!(p.skip_previous(0), Next::Idle);
@@ -371,12 +431,24 @@ mod tests {
         assert_eq!(p.skip_next(0, &[1, 2, 3]), Next::Idle);
         p.on_played(0, snd(1));
         p.add_to_queue(0, 3);
-        assert_eq!(p.skip_next(0, &[1, 2, 3]), Next::Play { sound: 3, no_repeat: false });
+        assert_eq!(
+            p.skip_next(0, &[1, 2, 3]),
+            Next::Play {
+                sound: 3,
+                no_repeat: false
+            }
+        );
         assert_eq!(p.get(0).unwrap().history, vec![1]);
 
         p.board(0).shuffle = true;
         assert!(p.can_skip_next(0, 3));
-        assert!(matches!(p.skip_next(0, &[1, 2, 3]), Next::Play { no_repeat: true, .. }));
+        assert!(matches!(
+            p.skip_next(0, &[1, 2, 3]),
+            Next::Play {
+                no_repeat: true,
+                ..
+            }
+        ));
         assert!(!p.can_skip_next(1, 3), "state is per board");
     }
 
@@ -396,8 +468,13 @@ mod tests {
         let mut p = Player::with_seed(42);
         let ids: Vec<u32> = (1..=20).collect();
         let first = p.start_play_all(0, ids.clone(), true).unwrap();
-        let mut all: Vec<u32> = std::iter::once(first).chain(p.get(0).unwrap().queue.iter().copied()).collect();
-        assert_ne!(all, ids, "20 sounds staying in order would be a 1 in 2.4e18 coincidence");
+        let mut all: Vec<u32> = std::iter::once(first)
+            .chain(p.get(0).unwrap().queue.iter().copied())
+            .collect();
+        assert_ne!(
+            all, ids,
+            "20 sounds staying in order would be a 1 in 2.4e18 coincidence"
+        );
         all.sort_unstable();
         assert_eq!(all, ids);
     }
@@ -433,7 +510,11 @@ mod tests {
         assert_eq!(b.shuffle_filter, TagFilter::Tag("fx".into()));
         assert_eq!(p.toggle_shuffle(0, TagFilter::All, &[1, 2, 3]), None);
         assert!(!p.get(0).unwrap().shuffle);
-        assert_eq!(p.toggle_shuffle(0, TagFilter::All, &[]), None, "nothing to shuffle");
+        assert_eq!(
+            p.toggle_shuffle(0, TagFilter::All, &[]),
+            None,
+            "nothing to shuffle"
+        );
         assert!(!p.get(0).unwrap().shuffle);
     }
 
@@ -453,11 +534,17 @@ mod tests {
 
     #[test]
     fn tag_filters_match_the_right_sounds() {
-        let tagged = Sound { tags: vec!["a".into()], ..Default::default() };
+        let tagged = Sound {
+            tags: vec!["a".into()],
+            ..Default::default()
+        };
         let bare = Sound::default();
         assert!(TagFilter::All.matches(&tagged) && TagFilter::All.matches(&bare));
         assert!(TagFilter::NoTag.matches(&bare) && !TagFilter::NoTag.matches(&tagged));
-        assert!(TagFilter::Tag("a".into()).matches(&tagged) && !TagFilter::Tag("a".into()).matches(&bare));
+        assert!(
+            TagFilter::Tag("a".into()).matches(&tagged)
+                && !TagFilter::Tag("a".into()).matches(&bare)
+        );
     }
 
     #[test]

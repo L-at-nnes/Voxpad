@@ -22,7 +22,10 @@ pub fn read_tags_into(sound: &mut Sound) {
         }
     };
 
-    let Some(tag) = tagged_file.primary_tag().or_else(|| tagged_file.first_tag()) else {
+    let Some(tag) = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag())
+    else {
         return;
     };
 

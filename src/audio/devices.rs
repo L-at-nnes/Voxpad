@@ -30,7 +30,10 @@ pub fn list_output_devices() -> Vec<Output> {
 
     // Surface VB-Cable-like virtual devices first, matching the old backend's ordering
     // (`Audio::getAudioDevices` moves any "VB-Audio" device to the front of the list).
-    if let Some(pos) = devices.iter().position(|d| d.name.contains("VB-Audio") || d.name.contains("CABLE")) {
+    if let Some(pos) = devices
+        .iter()
+        .position(|d| d.name.contains("VB-Audio") || d.name.contains("CABLE"))
+    {
         let dev = devices.remove(pos);
         devices.insert(0, dev);
     }
@@ -40,7 +43,9 @@ pub fn list_output_devices() -> Vec<Output> {
 
 pub fn find_output_device(name: &str) -> Option<cpal::Device> {
     let host = cpal::default_host();
-    host.output_devices().ok()?.find(|d| d.name().map(|n| n == name).unwrap_or(false))
+    host.output_devices()
+        .ok()?
+        .find(|d| d.name().map(|n| n == name).unwrap_or(false))
 }
 
 pub fn default_output_device() -> Option<cpal::Device> {

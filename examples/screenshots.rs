@@ -17,7 +17,10 @@ const W: u32 = 1600;
 const H: u32 = 900;
 
 fn shot(name: &str) {
-    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs").join("images").join(name);
+    let out = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs")
+        .join("images")
+        .join(name);
     let pixels = headless::render(W, H);
     headless::save_png(&out, W, H, &pixels);
     println!("wrote {}", out.display());
@@ -75,9 +78,21 @@ fn main() {
     store.set_is_windows(true);
     store.set_vb_ready(true);
     store.set_outputs(ModelRc::new(VecModel::from(vec![
-        OutputItem { name: "CABLE Input (VB-Audio Virtual Cable)".into(), selected: true, is_default: false },
-        OutputItem { name: "Speakers (Realtek Audio)".into(), selected: false, is_default: true },
-        OutputItem { name: "Headphones (USB Audio Device)".into(), selected: false, is_default: false },
+        OutputItem {
+            name: "CABLE Input (VB-Audio Virtual Cable)".into(),
+            selected: true,
+            is_default: false,
+        },
+        OutputItem {
+            name: "Speakers (Realtek Audio)".into(),
+            selected: false,
+            is_default: true,
+        },
+        OutputItem {
+            name: "Headphones (USB Audio Device)".into(),
+            selected: false,
+            is_default: false,
+        },
     ])));
     store.set_dialog(1);
     shot("settings.png");

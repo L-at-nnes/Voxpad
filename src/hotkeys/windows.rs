@@ -3,12 +3,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use windows::Win32::Foundation::{HMODULE, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    keybd_event, GetKeyNameTextW, MapVirtualKeyW, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
+    keybd_event, GetKeyNameTextW, MapVirtualKeyW, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    MAPVK_VK_TO_VSC,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
-    HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_MBUTTONDOWN,
-    WM_MBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
+    UnhookWindowsHookEx, HHOOK, KBDLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN,
+    WM_KEYUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN,
+    WM_SYSKEYUP,
 };
 
 const KF_EXTENDED: u32 = 0x0100;
@@ -89,11 +91,19 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         if let Some(manager) = MANAGER.get() {
             match wparam.0 as u32 {
                 WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
-                    let vk = if wparam.0 as u32 == WM_RBUTTONDOWN { VK_RBUTTON } else { VK_MBUTTON };
+                    let vk = if wparam.0 as u32 == WM_RBUTTONDOWN {
+                        VK_RBUTTON
+                    } else {
+                        VK_MBUTTON
+                    };
                     manager.on_key_down(vk);
                 }
                 WM_RBUTTONUP | WM_MBUTTONUP => {
-                    let vk = if wparam.0 as u32 == WM_RBUTTONUP { VK_RBUTTON } else { VK_MBUTTON };
+                    let vk = if wparam.0 as u32 == WM_RBUTTONUP {
+                        VK_RBUTTON
+                    } else {
+                        VK_MBUTTON
+                    };
                     manager.on_key_up(vk);
                 }
                 _ => {}
@@ -104,7 +114,8 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
 }
 
 unsafe fn listen() {
-    let module = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or(HMODULE::default());
+    let module =
+        windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or(HMODULE::default());
 
     let kb_hook = match SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), module, 0) {
         Ok(h) => h,
@@ -113,7 +124,8 @@ unsafe fn listen() {
             return;
         }
     };
-    let mouse_hook: Option<HHOOK> = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), module, 0).ok();
+    let mouse_hook: Option<HHOOK> =
+        SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), module, 0).ok();
 
     let mut msg = MSG::default();
     while GetMessageW(&mut msg, None, 0, 0).as_bool() {

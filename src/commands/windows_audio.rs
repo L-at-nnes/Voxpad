@@ -12,7 +12,9 @@ fn exe_dir() -> PathBuf {
 }
 
 pub fn is_vb_cable_properly_setup() -> bool {
-    WinSound::create().map(|w| w.is_vb_cable_properly_setup()).unwrap_or(false)
+    WinSound::create()
+        .map(|w| w.is_vb_cable_properly_setup())
+        .unwrap_or(false)
 }
 
 pub fn install_vb_cable() -> bool {
@@ -29,7 +31,12 @@ pub fn setup_vb_cable(mic_override: Option<String>) -> bool {
         log::error!("Windows Sound Backend not found");
         return false;
     };
-    let override_device = mic_override.and_then(|name| winsound.recording_devices().into_iter().find(|d| d.name == name));
+    let override_device = mic_override.and_then(|name| {
+        winsound
+            .recording_devices()
+            .into_iter()
+            .find(|d| d.name == name)
+    });
     winsound.setup_vb_cable(override_device)
 }
 
@@ -39,9 +46,15 @@ pub fn get_recording_devices() -> Option<(Vec<RecordingDevice>, Option<Recording
         .recording_devices()
         .into_iter()
         .filter(|d| !d.name.contains("VB-Audio"))
-        .map(|d| RecordingDevice { name: d.name, guid: d.guid })
+        .map(|d| RecordingDevice {
+            name: d.name,
+            guid: d.guid,
+        })
         .collect();
-    let mic = winsound.mic().map(|d| RecordingDevice { name: d.name, guid: d.guid });
+    let mic = winsound.mic().map(|d| RecordingDevice {
+        name: d.name,
+        guid: d.guid,
+    });
     Some((devices, mic))
 }
 

@@ -28,7 +28,11 @@ fn harness(_name: &str) -> Harness {
     let ui = MainWindow::new().unwrap();
     let session = Session::new(ctx.clone(), &ui);
     ui.show().unwrap();
-    Harness { ui, _session: session, ctx }
+    Harness {
+        ui,
+        _session: session,
+        ctx,
+    }
 }
 
 #[test]
@@ -41,7 +45,11 @@ fn the_first_board_opens_with_its_tags_and_sounds() {
     assert_eq!(store.get_boards().row_count(), 4);
 
     // All, No tag (two sounds have none), then the board's three tags in their saved order
-    let tags: Vec<_> = store.get_tags().iter().map(|t| (t.kind, t.name.to_string(), t.count)).collect();
+    let tags: Vec<_> = store
+        .get_tags()
+        .iter()
+        .map(|t| (t.kind, t.name.to_string(), t.count))
+        .collect();
     assert_eq!(
         tags,
         vec![
@@ -63,11 +71,28 @@ fn picking_a_tag_filters_the_sounds_and_the_all_tag_resets_it() {
     let h = harness("tags");
     let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
     actions.invoke_select_tag(2, "Crowd".into());
-    assert_eq!(store.get_rows().iter().map(|r| r.items.row_count()).sum::<usize>(), 3);
-    assert!(store.get_tags().iter().any(|t| t.name == "Crowd" && t.active));
+    assert_eq!(
+        store
+            .get_rows()
+            .iter()
+            .map(|r| r.items.row_count())
+            .sum::<usize>(),
+        3
+    );
+    assert!(store
+        .get_tags()
+        .iter()
+        .any(|t| t.name == "Crowd" && t.active));
 
     actions.invoke_select_tag(0, "".into());
-    assert_eq!(store.get_rows().iter().map(|r| r.items.row_count()).sum::<usize>(), 12);
+    assert_eq!(
+        store
+            .get_rows()
+            .iter()
+            .map(|r| r.items.row_count())
+            .sum::<usize>(),
+        12
+    );
 }
 
 #[test]
@@ -75,7 +100,14 @@ fn searching_narrows_the_sounds_and_says_so_when_nothing_matches() {
     let h = harness("search");
     let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
     actions.invoke_search_changed("air".into());
-    assert_eq!(store.get_rows().iter().map(|r| r.items.row_count()).sum::<usize>(), 1);
+    assert_eq!(
+        store
+            .get_rows()
+            .iter()
+            .map(|r| r.items.row_count())
+            .sum::<usize>(),
+        1
+    );
     assert_eq!(store.get_empty_kind(), 0);
 
     actions.invoke_search_changed("zzzz".into());
@@ -112,7 +144,11 @@ fn the_view_mode_and_zoom_are_per_board_and_resettable() {
 
     actions.invoke_set_view_mode(2);
     // albums: Classics (4) and Crowd (3); sounds without an album are not listed
-    let albums: Vec<_> = store.get_albums().iter().map(|a| a.name.to_string()).collect();
+    let albums: Vec<_> = store
+        .get_albums()
+        .iter()
+        .map(|a| a.name.to_string())
+        .collect();
     assert_eq!(albums, vec!["Classics", "Crowd"]);
     actions.invoke_open_album("Crowd".into());
     assert_eq!(store.get_list().row_count(), 3);
@@ -149,7 +185,13 @@ fn a_new_tag_can_be_created_and_renamed() {
     assert!(store.get_tags().iter().any(|t| t.name == "Memes"));
     actions.invoke_select_tag(2, "Memes".into());
     actions.invoke_rename_tag("Memes".into(), "Classics".into());
-    assert!(store.get_tags().iter().any(|t| t.name == "Classics" && t.active), "the filter follows the rename");
+    assert!(
+        store
+            .get_tags()
+            .iter()
+            .any(|t| t.name == "Classics" && t.active),
+        "the filter follows the rename"
+    );
 }
 
 #[test]
@@ -180,7 +222,10 @@ fn the_window_renders_the_board_and_saves_a_picture() {
     let h = harness("render");
     let (w, h_px) = (1600, 900);
     let pixels = headless::render(w, h_px);
-    assert!(pixels.iter().any(|p| p.r > 40 || p.g > 40 || p.b > 40), "something was drawn");
+    assert!(
+        pixels.iter().any(|p| p.r > 40 || p.g > 40 || p.b > 40),
+        "something was drawn"
+    );
     let out = std::env::temp_dir().join("voxpad_smoke.png");
     headless::save_png(&out, w, h_px, &pixels);
     drop(h);

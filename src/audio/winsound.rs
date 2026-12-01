@@ -5,26 +5,44 @@
 
 use windows::core::{GUID, PCWSTR, PROPVARIANT};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Media::Audio::{
-    eCapture, eMultimedia, eRender, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
-};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::System::Com::{CoCreateInstance, CoInitialize, CLSCTX_INPROC_SERVER, STGM_READ, STGM_WRITE};
+use windows::Win32::Media::Audio::{
+    eCapture, eMultimedia, eRender, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
+    DEVICE_STATE_ACTIVE,
+};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitialize, CLSCTX_INPROC_SERVER, STGM_READ, STGM_WRITE,
+};
 use windows::Win32::System::Variant::{VT_BOOL, VT_LPWSTR};
 use windows::Win32::UI::Shell::PropertiesSystem::PROPERTYKEY;
 
 // Custom, undocumented property keys used by Windows' "Listen to this device" feature —
 // verbatim from the GUIDs hardcoded in the old `winsound.hpp`.
 const PKEY_DEVICE_GUID: PROPERTYKEY = PROPERTYKEY {
-    fmtid: GUID::from_values(0x1DA5D803, 0xD492, 0x4EDD, [0x8c, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E]),
+    fmtid: GUID::from_values(
+        0x1DA5D803,
+        0xD492,
+        0x4EDD,
+        [0x8c, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E],
+    ),
     pid: 4,
 };
 const PKEY_DEVICE_PLAYBACK_THROUGH: PROPERTYKEY = PROPERTYKEY {
-    fmtid: GUID::from_values(0x24dbb0fc, 0x9311, 0x4b3d, [0x9c, 0xf0, 0x18, 0xff, 0x15, 0x56, 0x39, 0xd4]),
+    fmtid: GUID::from_values(
+        0x24dbb0fc,
+        0x9311,
+        0x4b3d,
+        [0x9c, 0xf0, 0x18, 0xff, 0x15, 0x56, 0x39, 0xd4],
+    ),
     pid: 0,
 };
 const PKEY_DEVICE_LISTEN_TO_THIS_DEVICE: PROPERTYKEY = PROPERTYKEY {
-    fmtid: GUID::from_values(0x24dbb0fc, 0x9311, 0x4b3d, [0x9c, 0xf0, 0x18, 0xff, 0x15, 0x56, 0x39, 0xd4]),
+    fmtid: GUID::from_values(
+        0x24dbb0fc,
+        0x9311,
+        0x4b3d,
+        [0x9c, 0xf0, 0x18, 0xff, 0x15, 0x56, 0x39, 0xd4],
+    ),
     pid: 1,
 };
 
@@ -62,8 +80,12 @@ impl Device {
     /// another device ("Listen to this device").
     pub fn is_listening_to_device(&self) -> bool {
         unsafe {
-            let Ok(store) = self.raw.OpenPropertyStore(STGM_READ) else { return false };
-            let Ok(v) = store.GetValue(&PKEY_DEVICE_LISTEN_TO_THIS_DEVICE) else { return false };
+            let Ok(store) = self.raw.OpenPropertyStore(STGM_READ) else {
+                return false;
+            };
+            let Ok(v) = store.GetValue(&PKEY_DEVICE_LISTEN_TO_THIS_DEVICE) else {
+                return false;
+            };
             propvariant_bool(&v).unwrap_or(false)
         }
     }
@@ -72,9 +94,15 @@ impl Device {
     /// device this recording device is set to play through, if any.
     pub fn device_playing_through(&self) -> String {
         unsafe {
-            let Ok(store) = self.raw.OpenPropertyStore(STGM_READ) else { return String::new() };
-            let Ok(v) = store.GetValue(&PKEY_DEVICE_PLAYBACK_THROUGH) else { return String::new() };
-            let Some(raw) = propvariant_to_string(&v) else { return String::new() };
+            let Ok(store) = self.raw.OpenPropertyStore(STGM_READ) else {
+                return String::new();
+            };
+            let Ok(v) = store.GetValue(&PKEY_DEVICE_PLAYBACK_THROUGH) else {
+                return String::new();
+            };
+            let Some(raw) = propvariant_to_string(&v) else {
+                return String::new();
+            };
             match raw.find('}') {
                 Some(idx) => raw[idx + 2..].to_string(),
                 None => String::new(),
@@ -105,7 +133,10 @@ impl Device {
 
     pub fn set_mute(&self, state: bool) -> bool {
         unsafe {
-            let Ok(endpoint) = self.raw.Activate::<IAudioEndpointVolume>(CLSCTX_INPROC_SERVER, None) else {
+            let Ok(endpoint) = self
+                .raw
+                .Activate::<IAudioEndpointVolume>(CLSCTX_INPROC_SERVER, None)
+            else {
                 return false;
             };
             endpoint.SetMute(state, std::ptr::null()).is_ok()
@@ -125,9 +156,15 @@ impl WinSound {
             let enumerator: IMMDeviceEnumerator =
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_INPROC_SERVER).ok()?;
 
-            let mut winsound = WinSound { enumerator, default_recording_device: None };
+            let mut winsound = WinSound {
+                enumerator,
+                default_recording_device: None,
+            };
 
-            if let Ok(default_device) = winsound.enumerator.GetDefaultAudioEndpoint(eCapture, eMultimedia) {
+            if let Ok(default_device) = winsound
+                .enumerator
+                .GetDefaultAudioEndpoint(eCapture, eMultimedia)
+            {
                 let mut default_recording = Device::from_raw(default_device);
 
                 // If the system default recording device is VB-Cable itself, prefer whatever
@@ -136,7 +173,9 @@ impl WinSound {
                 if default_recording.name.contains("VB-Audio") {
                     for candidate in winsound.recording_devices() {
                         if candidate.is_listening_to_device() {
-                            if let Some(playback) = winsound.playback_device(&candidate.device_playing_through()) {
+                            if let Some(playback) =
+                                winsound.playback_device(&candidate.device_playing_through())
+                            {
                                 if playback.name.contains("VB-Audio") {
                                     default_recording = candidate;
                                     break;
@@ -145,8 +184,10 @@ impl WinSound {
                         }
                     }
                     if default_recording.name.contains("VB-Audio") {
-                        if let Some(non_vb) =
-                            winsound.recording_devices().into_iter().find(|d| !d.name.contains("VB-Audio"))
+                        if let Some(non_vb) = winsound
+                            .recording_devices()
+                            .into_iter()
+                            .find(|d| !d.name.contains("VB-Audio"))
                         {
                             default_recording = non_vb;
                         }
@@ -162,27 +203,41 @@ impl WinSound {
 
     pub fn recording_devices(&self) -> Vec<Device> {
         unsafe {
-            let Ok(collection) = self.enumerator.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE) else {
+            let Ok(collection) = self
+                .enumerator
+                .EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)
+            else {
                 return Vec::new();
             };
             let count = collection.GetCount().unwrap_or(0);
-            (0..count).filter_map(|i| collection.Item(i).ok()).map(Device::from_raw).collect()
+            (0..count)
+                .filter_map(|i| collection.Item(i).ok())
+                .map(Device::from_raw)
+                .collect()
         }
     }
 
     pub fn playback_devices(&self) -> Vec<Device> {
         unsafe {
-            let Ok(collection) = self.enumerator.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) else {
+            let Ok(collection) = self
+                .enumerator
+                .EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)
+            else {
                 return Vec::new();
             };
             let count = collection.GetCount().unwrap_or(0);
-            (0..count).filter_map(|i| collection.Item(i).ok()).map(Device::from_raw).collect()
+            (0..count)
+                .filter_map(|i| collection.Item(i).ok())
+                .map(Device::from_raw)
+                .collect()
         }
     }
 
     pub fn recording_device(&self, guid: &str) -> Option<Device> {
         let guid = guid.to_lowercase();
-        self.recording_devices().into_iter().find(|d| d.guid == guid)
+        self.recording_devices()
+            .into_iter()
+            .find(|d| d.guid == guid)
     }
 
     pub fn playback_device(&self, guid: &str) -> Option<Device> {
@@ -213,12 +268,17 @@ impl WinSound {
             return true;
         }
 
-        let Some(vb_cable_playback) = self.playback_devices().into_iter().find(|d| d.name.contains("VB-Audio"))
+        let Some(vb_cable_playback) = self
+            .playback_devices()
+            .into_iter()
+            .find(|d| d.name.contains("VB-Audio"))
         else {
             return false;
         };
 
-        let Some(mic) = &self.default_recording_device else { return false };
+        let Some(mic) = &self.default_recording_device else {
+            return false;
+        };
         if mic.name.contains("VB-Audio") {
             return false;
         }

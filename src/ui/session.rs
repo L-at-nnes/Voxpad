@@ -3,7 +3,10 @@
 //! the `.slint` files render and pushes them into the `Store` global.
 
 use super::convert::{board_tint, format_duration, initials, sound_count, sound_tint, track_count};
-use super::{Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, SoundItem, SoundRow, Store, TagItem};
+use super::{
+    Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, SoundItem, SoundRow,
+    Store, TagItem,
+};
 use crate::commands::{boards, hotkeys as hotkey_cmd, settings as settings_cmd, sounds, system};
 use crate::ctx::{Ctx, Event};
 use crate::models::{ErrorCode, Output, PlayingSound, Settings, Sound, Tab, TabViewMode};
@@ -101,7 +104,9 @@ fn effective_filter(tab: &Tab, wanted: &TagFilter) -> TagFilter {
     match wanted {
         TagFilter::All => TagFilter::All,
         TagFilter::NoTag if tab.sounds.iter().any(|s| s.tags.is_empty()) => TagFilter::NoTag,
-        TagFilter::Tag(t) if tab.sounds.iter().any(|s| s.tags.contains(t)) || tab.tags.contains(t) => {
+        TagFilter::Tag(t)
+            if tab.sounds.iter().any(|s| s.tags.contains(t)) || tab.tags.contains(t) =>
+        {
             TagFilter::Tag(t.clone())
         }
         _ => TagFilter::All,
@@ -113,10 +118,14 @@ fn matches_search(sound: &Sound, query: &str) -> bool {
         return true;
     }
     let q = query.to_lowercase();
-    [Some(&sound.name), sound.artist.as_ref(), sound.album.as_ref()]
-        .into_iter()
-        .flatten()
-        .any(|field| field.to_lowercase().contains(&q))
+    [
+        Some(&sound.name),
+        sound.artist.as_ref(),
+        sound.album.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|field| field.to_lowercase().contains(&q))
 }
 
 fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
@@ -161,14 +170,24 @@ impl Session {
     fn restore_active_board(&self) {
         let selected = self.ctx.state().settings_lock().selected_tab as usize;
         let data = self.ctx.state().data_lock();
-        let id = data.tabs.get(selected).or_else(|| data.tabs.first()).map(|t| t.id);
+        let id = data
+            .tabs
+            .get(selected)
+            .or_else(|| data.tabs.first())
+            .map(|t| t.id);
         drop(data);
         self.st.borrow_mut().board = id;
     }
 
     fn active_tab(&self) -> Option<Tab> {
         let id = self.st.borrow().board?;
-        self.ctx.state().data_lock().tabs.iter().find(|t| t.id == id).cloned()
+        self.ctx
+            .state()
+            .data_lock()
+            .tabs
+            .iter()
+            .find(|t| t.id == id)
+            .cloned()
     }
 
     fn tab_of_sound(&self, sound_id: u32) -> Option<u32> {
@@ -182,7 +201,13 @@ impl Session {
     }
 
     fn tab_by_id(&self, id: u32) -> Option<Tab> {
-        self.ctx.state().data_lock().tabs.iter().find(|t| t.id == id).cloned()
+        self.ctx
+            .state()
+            .data_lock()
+            .tabs
+            .iter()
+            .find(|t| t.id == id)
+            .cloned()
     }
 
     fn settings(&self) -> Settings {
@@ -208,7 +233,13 @@ impl Session {
     /// Sound ids of a board that fall under a filter (what shuffle and "Play all" use).
     fn pool(&self, board: u32, filter: &TagFilter) -> Vec<u32> {
         self.tab_by_id(board)
-            .map(|t| t.sounds.iter().filter(|s| filter.matches(s)).map(|s| s.id).collect())
+            .map(|t| {
+                t.sounds
+                    .iter()
+                    .filter(|s| filter.matches(s))
+                    .map(|s| s.id)
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -230,25 +261,38 @@ impl Session {
             decoded.height(),
         );
         let img = slint::Image::from_rgba8(buffer);
-        self.st.borrow_mut().images.insert(path.to_string(), img.clone());
+        self.st
+            .borrow_mut()
+            .images
+            .insert(path.to_string(), img.clone());
         Some(img)
     }
 
     /// Forgets decoded pictures of covers that are no longer in the library.
     fn prune_images(&self, tabs: &[Tab]) {
-        let live: Vec<&str> = tabs.iter().flat_map(|t| [t.cover.as_str(), t.cover_thumb.as_str()]).collect();
-        self.st.borrow_mut().images.retain(|path, _| live.contains(&path.as_str()));
+        let live: Vec<&str> = tabs
+            .iter()
+            .flat_map(|t| [t.cover.as_str(), t.cover_thumb.as_str()])
+            .collect();
+        self.st
+            .borrow_mut()
+            .images
+            .retain(|path, _| live.contains(&path.as_str()));
     }
 
     fn toast(&self, message: &str) {
         let Some(ui) = self.ui() else { return };
         ui.global::<Store>().set_toast(message.into());
         let weak = self.win.clone();
-        self.toast_timer.start(slint::TimerMode::SingleShot, Duration::from_secs(4), move || {
-            if let Some(ui) = weak.upgrade() {
-                ui.global::<Store>().set_toast("".into());
-            }
-        });
+        self.toast_timer.start(
+            slint::TimerMode::SingleShot,
+            Duration::from_secs(4),
+            move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.global::<Store>().set_toast("".into());
+                }
+            },
+        );
     }
 
     /// Runs blocking work on a thread, then hands the result back to the UI thread.
@@ -280,7 +324,11 @@ impl Session {
         let items: Vec<BoardItem> = tabs
             .iter()
             .map(|t| {
-                let thumb_path = if t.cover_thumb.is_empty() { &t.cover } else { &t.cover_thumb };
+                let thumb_path = if t.cover_thumb.is_empty() {
+                    &t.cover
+                } else {
+                    &t.cover_thumb
+                };
                 let thumb = self.image(thumb_path);
                 BoardItem {
                     id: t.id as i32,
@@ -290,7 +338,11 @@ impl Session {
                     thumb: thumb.unwrap_or_default(),
                     tint: board_tint(&t.name),
                     active: Some(t.id) == active,
-                    playing: self.player.borrow().get(t.id).is_some_and(|b| b.playing.is_some()),
+                    playing: self
+                        .player
+                        .borrow()
+                        .get(t.id)
+                        .is_some_and(|b| b.playing.is_some()),
                     count: t.sounds.len() as i32,
                 }
             })
@@ -317,7 +369,12 @@ impl Session {
         let filter = self.effective_active_filter(&tab);
         let (selected, search, album, columns) = {
             let st = self.st.borrow();
-            (st.selected, st.search.clone(), st.album.clone(), st.columns.max(1))
+            (
+                st.selected,
+                st.search.clone(),
+                st.album.clone(),
+                st.columns.max(1),
+            )
         };
 
         // tags
@@ -329,7 +386,12 @@ impl Session {
             active: filter == TagFilter::All,
         }];
         if untagged > 0 {
-            tags.push(TagItem { kind: 1, name: SharedString::new(), count: untagged as i32, active: filter == TagFilter::NoTag });
+            tags.push(TagItem {
+                kind: 1,
+                name: SharedString::new(),
+                count: untagged as i32,
+                active: filter == TagFilter::NoTag,
+            });
         }
         for (name, count) in &counts {
             tags.push(TagItem {
@@ -352,22 +414,40 @@ impl Session {
         // views
         let view_mode = tab.view_mode.unwrap_or_default();
         store.set_view_mode(view_mode as i32);
-        store.set_zoom(tab.zoom.unwrap_or(settings.grid_zoom).clamp(0, ZOOM_LEVELS - 1));
+        store.set_zoom(
+            tab.zoom
+                .unwrap_or(settings.grid_zoom)
+                .clamp(0, ZOOM_LEVELS - 1),
+        );
         store.set_zoom_override(tab.zoom.is_some());
 
         let in_filter: Vec<&Sound> = tab.sounds.iter().filter(|s| filter.matches(s)).collect();
-        let visible: Vec<&Sound> = in_filter.iter().copied().filter(|s| matches_search(s, &search)).collect();
-        let playing = self.player.borrow().get(tab.id).and_then(|b| b.playing.clone());
+        let visible: Vec<&Sound> = in_filter
+            .iter()
+            .copied()
+            .filter(|s| matches_search(s, &search))
+            .collect();
+        let playing = self
+            .player
+            .borrow()
+            .get(tab.id)
+            .and_then(|b| b.playing.clone());
         let item = |s: &Sound| SoundItem {
             id: s.id as i32,
             name: s.name.clone().into(),
             album: s.album.clone().unwrap_or_default().into(),
-            duration: s.length_in_ms.map(format_duration).unwrap_or_default().into(),
+            duration: s
+                .length_in_ms
+                .map(format_duration)
+                .unwrap_or_default()
+                .into(),
             hotkey: crate::hotkeys::get_key_sequence(&s.hotkeys).into(),
             tint: sound_tint(&s.name),
             selected: Some(s.id) == selected,
             playing: playing.as_ref().is_some_and(|p| p.sound.id == s.id),
-            paused: playing.as_ref().is_some_and(|p| p.sound.id == s.id && p.paused),
+            paused: playing
+                .as_ref()
+                .is_some_and(|p| p.sound.id == s.id && p.paused),
         };
 
         // albums: sounds grouped by their album tag, A→Z
@@ -390,18 +470,29 @@ impl Session {
         store.set_albums(model(
             groups
                 .iter()
-                .map(|(name, v)| AlbumItem { name: name.clone().into(), tracks: track_count(v.len()).into(), tint: sound_tint(name) })
+                .map(|(name, v)| AlbumItem {
+                    name: name.clone().into(),
+                    tracks: track_count(v.len()).into(),
+                    tint: sound_tint(name),
+                })
                 .collect(),
         ));
 
         let list: Vec<SoundItem> = match (&view_mode, &open_album) {
-            (TabViewMode::Album, Some(a)) => {
-                groups.iter().find(|(n, _)| n == a).map(|(_, v)| v.iter().map(|s| item(s)).collect()).unwrap_or_default()
-            }
+            (TabViewMode::Album, Some(a)) => groups
+                .iter()
+                .find(|(n, _)| n == a)
+                .map(|(_, v)| v.iter().map(|s| item(s)).collect())
+                .unwrap_or_default(),
             _ => visible.iter().map(|s| item(s)).collect(),
         };
         let rows: Vec<SoundRow> = if view_mode == TabViewMode::Cards {
-            visible.chunks(columns).map(|chunk| SoundRow { items: model(chunk.iter().map(|s| item(s)).collect()) }).collect()
+            visible
+                .chunks(columns)
+                .map(|chunk| SoundRow {
+                    items: model(chunk.iter().map(|s| item(s)).collect()),
+                })
+                .collect()
         } else {
             Vec::new()
         };
@@ -412,7 +503,11 @@ impl Session {
         let empty_kind = if tab.sounds.is_empty() {
             1
         } else if in_filter.is_empty() {
-            if filter == TagFilter::NoTag { 4 } else { 3 }
+            if filter == TagFilter::NoTag {
+                4
+            } else {
+                3
+            }
         } else if visible.is_empty() {
             2
         } else if view_mode == TabViewMode::Album && groups.is_empty() {
@@ -428,14 +523,24 @@ impl Session {
         if let Some(s) = sel {
             store.set_sel_id(s.id as i32);
             store.set_sel_name(s.name.clone().into());
-            store.set_sel_duration(s.length_in_ms.map(format_duration).unwrap_or_default().into());
+            store.set_sel_duration(
+                s.length_in_ms
+                    .map(format_duration)
+                    .unwrap_or_default()
+                    .into(),
+            );
             store.set_sel_hotkey(crate::hotkeys::get_key_sequence(&s.hotkeys).into());
             store.set_sel_tint(sound_tint(&s.name));
             store.set_sel_volume(s.local_volume.unwrap_or(settings.local_volume));
             store.set_sel_volume_custom(s.local_volume.is_some());
             store.set_sel_loop(s.repeat.unwrap_or(settings.default_loop));
             store.set_sel_loop_custom(s.repeat.is_some());
-            store.set_sel_tags(model(s.tags.iter().map(|t| SharedString::from(t.as_str())).collect()));
+            store.set_sel_tags(model(
+                s.tags
+                    .iter()
+                    .map(|t| SharedString::from(t.as_str()))
+                    .collect(),
+            ));
         }
         // the tags dialog lists the board's tags, lit when the sound has them
         let dialog_sound = if ui.global::<Store>().get_dialog() == 4 {
@@ -457,17 +562,28 @@ impl Session {
         ));
 
         // general panel
-        store.set_board_duration(format_duration(tab.sounds.iter().filter_map(|s| s.length_in_ms).sum()).into());
+        store.set_board_duration(
+            format_duration(tab.sounds.iter().filter_map(|s| s.length_in_ms).sum()).into(),
+        );
         let play = self.player.borrow();
         let board_play = play.get(tab.id);
         store.set_shuffle_on(board_play.is_some_and(|b| b.shuffle));
-        store.set_play_all_active(board_play.is_some_and(|b| b.play_all && (!b.queue.is_empty() || b.playing.is_some())));
+        store.set_play_all_active(
+            board_play.is_some_and(|b| b.play_all && (!b.queue.is_empty() || b.playing.is_some())),
+        );
         store.set_play_all_count(in_filter.len() as i32);
         let queue: Vec<SharedString> = board_play
             .map(|b| {
                 b.queue
                     .iter()
-                    .map(|id| tab.sounds.iter().find(|s| s.id == *id).map(|s| s.name.as_str()).unwrap_or("?").into())
+                    .map(|id| {
+                        tab.sounds
+                            .iter()
+                            .find(|s| s.id == *id)
+                            .map(|s| s.name.as_str())
+                            .unwrap_or("?")
+                            .into()
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -497,7 +613,11 @@ impl Session {
         store.set_outputs(model(
             st.outputs
                 .iter()
-                .map(|o| OutputItem { name: o.name.clone().into(), selected: s.outputs.contains(&o.name), is_default: o.is_default })
+                .map(|o| OutputItem {
+                    name: o.name.clone().into(),
+                    selected: s.outputs.contains(&o.name),
+                    is_default: o.is_default,
+                })
                 .collect(),
         ));
     }
@@ -519,7 +639,11 @@ impl Session {
                 name: p.sound.name.clone().into(),
                 paused: p.paused,
                 position: format_duration(p.read_in_ms).into(),
-                remaining: format!("-{}", format_duration(p.length_in_ms.saturating_sub(p.read_in_ms))).into(),
+                remaining: format!(
+                    "-{}",
+                    format_duration(p.length_in_ms.saturating_sub(p.read_in_ms))
+                )
+                .into(),
                 progress: (p.read_in_ms as f32 / len as f32).clamp(0.0, 1.0),
                 can_previous: player.can_skip_previous(b),
                 can_next: player.can_skip_next(b, pool_len),
@@ -566,7 +690,11 @@ impl Session {
     }
 
     fn stop_board_sound(&self, board: u32) {
-        let playing = self.player.borrow().get(board).and_then(|b| b.playing.as_ref().map(|p| p.id));
+        let playing = self
+            .player
+            .borrow()
+            .get(board)
+            .and_then(|b| b.playing.as_ref().map(|p| p.id));
         if let Some(id) = playing {
             sounds::stop_sound(&self.ctx, id);
         }
@@ -576,32 +704,53 @@ impl Session {
     pub fn on_event(&self, event: Event) {
         match event {
             Event::SoundPlayed(p) => {
-                let Some(board) = self.tab_of_sound(p.sound.id) else { return };
+                let Some(board) = self.tab_of_sound(p.sound.id) else {
+                    return;
+                };
                 self.player.borrow_mut().on_played(board, p);
                 self.refresh_boards();
                 self.refresh_library();
                 self.refresh_playback();
             }
             Event::SoundProgress(p) => {
-                let Some(board) = self.tab_of_sound(p.sound.id) else { return };
+                let Some(board) = self.tab_of_sound(p.sound.id) else {
+                    return;
+                };
                 self.player.borrow_mut().on_progress(board, &p);
                 if self.st.borrow().board == Some(board) {
                     self.refresh_playback();
                 }
             }
             Event::SoundFinished(p) => {
-                let Some(board) = self.tab_of_sound(p.sound.id) else { return };
-                let filter = self.player.borrow().get(board).map(|b| b.shuffle_filter.clone()).unwrap_or_default();
+                let Some(board) = self.tab_of_sound(p.sound.id) else {
+                    return;
+                };
+                let filter = self
+                    .player
+                    .borrow()
+                    .get(board)
+                    .map(|b| b.shuffle_filter.clone())
+                    .unwrap_or_default();
                 let pool = self.pool(board, &filter);
-                let next = self.player.borrow_mut().on_finished(board, p.sound.id, &pool);
+                let next = self
+                    .player
+                    .borrow_mut()
+                    .on_finished(board, p.sound.id, &pool);
                 self.follow(next);
                 self.refresh_boards();
                 self.refresh_library();
                 self.refresh_playback();
             }
             Event::SoundStopped(p) => {
-                let Some(board) = self.tab_of_sound(p.sound.id) else { return };
-                let same = self.player.borrow().get(board).and_then(|b| b.playing.as_ref().map(|x| x.id)) == Some(p.id);
+                let Some(board) = self.tab_of_sound(p.sound.id) else {
+                    return;
+                };
+                let same = self
+                    .player
+                    .borrow()
+                    .get(board)
+                    .and_then(|b| b.playing.as_ref().map(|x| x.id))
+                    == Some(p.id);
                 if same {
                     self.player.borrow_mut().clear_playing(board);
                     self.refresh_boards();
@@ -674,9 +823,14 @@ impl Session {
         // boards
         on!(on_select_board, |s, id| s.select_board(id as u32));
         on!(on_move_board, |s, id, delta| s.move_board(id as u32, delta));
-        on!(on_create_board, |s, name, cover| s.create_board(name.to_string(), cover.to_string()));
+        on!(on_create_board, |s, name, cover| s
+            .create_board(name.to_string(), cover.to_string()));
         on!(on_delete_board, |s, id| s.delete_board(id as u32));
-        on!(on_merge_board, |s, id, dest, tag| s.merge_board(id as u32, dest as u32, tag.to_string()));
+        on!(on_merge_board, |s, id, dest, tag| s.merge_board(
+            id as u32,
+            dest as u32,
+            tag.to_string()
+        ));
         on!(on_import_files, |s| s.import_files());
         on!(on_import_folder, |s| s.import_folder());
         on!(on_refresh_folders, |s| s.refresh_folders());
@@ -690,40 +844,59 @@ impl Session {
         a.on_pick_image(|| pick_image().into());
 
         // tags
-        on!(on_select_tag, |s, kind, name| s.select_tag(kind, name.to_string()));
+        on!(on_select_tag, |s, kind, name| s
+            .select_tag(kind, name.to_string()));
         on!(on_create_tag, |s, name| s.create_tag(name.to_string()));
-        on!(on_rename_tag, |s, old, new| s.rename_tag(old.to_string(), new.to_string()));
+        on!(on_rename_tag, |s, old, new| s
+            .rename_tag(old.to_string(), new.to_string()));
         on!(on_delete_tag, |s, tag| s.delete_tag(tag.to_string()));
-        on!(on_tag_to_board, |s, tag, name| s.tag_to_board(tag.to_string(), name.to_string()));
-        on!(on_move_tag, |s, tag, dest| s.move_tag(tag.to_string(), dest as u32));
-        on!(on_move_tag_order, |s, tag, delta| s.move_tag_order(tag.to_string(), delta));
+        on!(on_tag_to_board, |s, tag, name| s
+            .tag_to_board(tag.to_string(), name.to_string()));
+        on!(on_move_tag, |s, tag, dest| s
+            .move_tag(tag.to_string(), dest as u32));
+        on!(on_move_tag_order, |s, tag, delta| s
+            .move_tag_order(tag.to_string(), delta));
 
         // views
         on!(on_search_changed, |s, text| s.set_search(text.to_string()));
         on!(on_set_view_mode, |s, mode| s.set_view_mode(mode));
         on!(on_set_zoom, |s, level| s.set_zoom(Some(level)));
         on!(on_reset_zoom, |s| s.set_zoom(None));
-        on!(on_columns_changed, |s, cols| s.set_columns(cols.max(1) as usize));
-        on!(on_open_album, |s, name| s.open_album(Some(name.to_string())));
+        on!(on_columns_changed, |s, cols| s
+            .set_columns(cols.max(1) as usize));
+        on!(on_open_album, |s, name| s
+            .open_album(Some(name.to_string())));
         on!(on_close_album, |s| s.open_album(None));
         on!(on_play_album, |s, sequential| s.play_album(sequential));
 
         // sounds
-        on!(on_select_sound, |s, id| s.select_sound(if id < 0 { None } else { Some(id as u32) }));
+        on!(on_select_sound, |s, id| s.select_sound(if id < 0 {
+            None
+        } else {
+            Some(id as u32)
+        }));
         on!(on_play_sound, |s, id| s.play_by_hand(id as u32));
         on!(on_add_to_queue, |s, id| s.add_to_queue(id as u32));
-        on!(on_remove_from_queue, |s, index| s.remove_from_queue(index as usize));
+        on!(on_remove_from_queue, |s, index| s
+            .remove_from_queue(index as usize));
         on!(on_clear_queue, |s| s.clear_queue());
         on!(on_delete_sound, |s, id| s.delete_sound(id as u32));
-        on!(on_begin_hotkey, |s, id| s.begin_capture(Capture::Sound(id as u32)));
+        on!(on_begin_hotkey, |s, id| s
+            .begin_capture(Capture::Sound(id as u32)));
         on!(on_cancel_hotkey, |s| s.end_capture());
         on!(on_clear_hotkey, |s, id| s.clear_hotkey(id as u32));
-        on!(on_set_sound_volume, |s, id, v| s.set_sound_volume(id as u32, Some(v)));
-        on!(on_reset_sound_volume, |s, id| s.set_sound_volume(id as u32, None));
-        on!(on_set_sound_loop, |s, id, on| s.set_sound_loop(id as u32, Some(on)));
-        on!(on_reset_sound_loop, |s, id| s.set_sound_loop(id as u32, None));
-        on!(on_add_sound_tag, |s, id, tag| s.add_sound_tag(id as u32, tag.to_string()));
-        on!(on_remove_sound_tag, |s, id, tag| s.remove_sound_tag(id as u32, tag.to_string()));
+        on!(on_set_sound_volume, |s, id, v| s
+            .set_sound_volume(id as u32, Some(v)));
+        on!(on_reset_sound_volume, |s, id| s
+            .set_sound_volume(id as u32, None));
+        on!(on_set_sound_loop, |s, id, on| s
+            .set_sound_loop(id as u32, Some(on)));
+        on!(on_reset_sound_loop, |s, id| s
+            .set_sound_loop(id as u32, None));
+        on!(on_add_sound_tag, |s, id, tag| s
+            .add_sound_tag(id as u32, tag.to_string()));
+        on!(on_remove_sound_tag, |s, id, tag| s
+            .remove_sound_tag(id as u32, tag.to_string()));
 
         // general panel
         on!(on_set_master_volume, |s, v| s.set_master_volume(v));
@@ -780,8 +953,16 @@ impl Session {
     // ---- boards ---------------------------------------------------------------------------
 
     fn remember_active_board(&self) {
-        let Some(id) = self.st.borrow().board else { return };
-        let index = self.ctx.state().data_lock().tabs.iter().position(|t| t.id == id);
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
+        let index = self
+            .ctx
+            .state()
+            .data_lock()
+            .tabs
+            .iter()
+            .position(|t| t.id == id);
         if let Some(index) = index {
             self.update_settings(|s| s.selected_tab = index as u32);
         }
@@ -816,8 +997,17 @@ impl Session {
     }
 
     fn move_board(&self, id: u32, delta: i32) {
-        let mut order: Vec<u32> = self.ctx.state().data_lock().tabs.iter().map(|t| t.id).collect();
-        let Some(pos) = order.iter().position(|b| *b == id) else { return };
+        let mut order: Vec<u32> = self
+            .ctx
+            .state()
+            .data_lock()
+            .tabs
+            .iter()
+            .map(|t| t.id)
+            .collect();
+        let Some(pos) = order.iter().position(|b| *b == id) else {
+            return;
+        };
         let to = (pos as i32 + delta).clamp(0, order.len() as i32 - 1) as usize;
         if to == pos {
             return;
@@ -872,7 +1062,10 @@ impl Session {
         };
         self.player.borrow_mut().remove_board(id);
         let wanted = tag.trim().to_lowercase();
-        let spelled = tabs.iter().find(|t| t.id == dest).and_then(|t| t.tags.iter().find(|x| x.to_lowercase() == wanted).cloned());
+        let spelled = tabs
+            .iter()
+            .find(|t| t.id == dest)
+            .and_then(|t| t.tags.iter().find(|x| x.to_lowercase() == wanted).cloned());
         {
             let mut st = self.st.borrow_mut();
             st.board = Some(dest);
@@ -886,29 +1079,56 @@ impl Session {
     }
 
     fn import_files(&self) {
-        let Some(id) = self.st.borrow().board else { return };
-        let Some(files) = rfd::FileDialog::new().add_filter("Audio", &["mp3", "wav", "flac"]).pick_files() else { return };
-        let paths: Vec<String> = files.iter().map(|p| p.to_string_lossy().to_string()).collect();
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
+        let Some(files) = rfd::FileDialog::new()
+            .add_filter("Audio", &["mp3", "wav", "flac"])
+            .pick_files()
+        else {
+            return;
+        };
+        let paths: Vec<String> = files
+            .iter()
+            .map(|p| p.to_string_lossy().to_string())
+            .collect();
         let ctx = self.ctx.clone();
-        self.background(move || boards::import_files(&ctx, id, &paths), |s, _| s.refresh_all());
+        self.background(
+            move || boards::import_files(&ctx, id, &paths),
+            |s, _| s.refresh_all(),
+        );
     }
 
     fn import_folder(&self) {
-        let Some(id) = self.st.borrow().board else { return };
-        let Some(folder) = rfd::FileDialog::new().pick_folder() else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
+        let Some(folder) = rfd::FileDialog::new().pick_folder() else {
+            return;
+        };
         let ctx = self.ctx.clone();
-        self.background(move || boards::import_folder(&ctx, id, &folder), |s, _| s.refresh_all());
+        self.background(
+            move || boards::import_folder(&ctx, id, &folder),
+            |s, _| s.refresh_all(),
+        );
     }
 
     fn refresh_folders(&self) {
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         let ctx = self.ctx.clone();
-        self.background(move || boards::refresh_imported_folders(&ctx, id), |s, _| s.refresh_all());
+        self.background(
+            move || boards::refresh_imported_folders(&ctx, id),
+            |s, _| s.refresh_all(),
+        );
     }
 
     /// Sets the open board's cover; an empty path removes it.
     fn apply_cover(&self, path: String) {
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         let state = self.ctx.state().clone();
         self.background(
             move || boards::set_tab_cover(&state, id, &path),
@@ -935,14 +1155,18 @@ impl Session {
 
     fn create_tag(&self, name: String) {
         close_dialog(self);
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         boards::create_tag(self.ctx.state(), id, name);
         self.refresh_library();
     }
 
     fn rename_tag(&self, old: String, new: String) {
         close_dialog(self);
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         if boards::rename_tag(self.ctx.state(), id, old.clone(), new.clone()).is_some() {
             let mut st = self.st.borrow_mut();
             if st.filter == TagFilter::Tag(old) {
@@ -953,14 +1177,20 @@ impl Session {
     }
 
     fn delete_tag(&self, tag: String) {
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         boards::delete_tag(self.ctx.state(), id, tag);
         self.refresh_library();
     }
 
     /// Stops the sound of the open board if it is one of the sounds about to change board.
     fn stop_if_tagged(&self, tab: &Tab, tag: &str) {
-        let playing = self.player.borrow().get(tab.id).and_then(|b| b.playing.as_ref().map(|p| p.sound.id));
+        let playing = self
+            .player
+            .borrow()
+            .get(tab.id)
+            .and_then(|b| b.playing.as_ref().map(|p| p.sound.id));
         let moving = playing.and_then(|id| tab.sounds.iter().find(|s| s.id == id));
         if moving.is_some_and(|s| s.tags.iter().any(|t| t == tag)) {
             self.stop_board_sound(tab.id);
@@ -992,7 +1222,9 @@ impl Session {
         // the rail shows saved order first, then tags only found on sounds
         let (counts, _) = tag_counts(&tab);
         let mut order: Vec<String> = counts.into_iter().map(|(t, _)| t).collect();
-        let Some(pos) = order.iter().position(|t| *t == tag) else { return };
+        let Some(pos) = order.iter().position(|t| *t == tag) else {
+            return;
+        };
         let to = (pos as i32 + delta).clamp(0, order.len() as i32 - 1) as usize;
         let item = order.remove(pos);
         order.insert(to, item);
@@ -1008,7 +1240,9 @@ impl Session {
     }
 
     fn set_view_mode(&self, mode: i32) {
-        let Some(id) = self.st.borrow().board else { return };
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
         let mode = match mode {
             1 => TabViewMode::List,
             2 => TabViewMode::Album,
@@ -1020,13 +1254,27 @@ impl Session {
     }
 
     fn set_zoom(&self, level: Option<i32>) {
-        let Some(id) = self.st.borrow().board else { return };
-        boards::set_tab_zoom(self.ctx.state(), id, level.map(|l| l.clamp(0, ZOOM_LEVELS - 1)));
+        let Some(id) = self.st.borrow().board else {
+            return;
+        };
+        boards::set_tab_zoom(
+            self.ctx.state(),
+            id,
+            level.map(|l| l.clamp(0, ZOOM_LEVELS - 1)),
+        );
         self.refresh_library();
     }
 
     fn apply_zoom_all(&self) {
-        let ids: Vec<u32> = self.ctx.state().data_lock().tabs.iter().filter(|t| t.zoom.is_some()).map(|t| t.id).collect();
+        let ids: Vec<u32> = self
+            .ctx
+            .state()
+            .data_lock()
+            .tabs
+            .iter()
+            .filter(|t| t.zoom.is_some())
+            .map(|t| t.id)
+            .collect();
         for id in ids {
             boards::set_tab_zoom(self.ctx.state(), id, None);
         }
@@ -1049,8 +1297,16 @@ impl Session {
     fn play_album(&self, sequential: bool) {
         let Some(tab) = self.active_tab() else { return };
         let Some(ui) = self.ui() else { return };
-        let ids: Vec<u32> = ui.global::<Store>().get_list().iter().map(|s| s.id as u32).collect();
-        let first = self.player.borrow_mut().start_sequence(tab.id, ids, !sequential);
+        let ids: Vec<u32> = ui
+            .global::<Store>()
+            .get_list()
+            .iter()
+            .map(|s| s.id as u32)
+            .collect();
+        let first = self
+            .player
+            .borrow_mut()
+            .start_sequence(tab.id, ids, !sequential);
         if let Some(first) = first {
             self.start(first, false);
         }
@@ -1092,7 +1348,11 @@ impl Session {
     fn delete_sound(&self, id: u32) {
         let board = self.tab_of_sound(id);
         let is_playing = board.is_some_and(|b| {
-            self.player.borrow().get(b).and_then(|p| p.playing.as_ref().map(|x| x.sound.id)) == Some(id)
+            self.player
+                .borrow()
+                .get(b)
+                .and_then(|p| p.playing.as_ref().map(|x| x.sound.id))
+                == Some(id)
         });
         if is_playing {
             self.stop_board_sound(board.unwrap_or_default());
@@ -1129,9 +1389,14 @@ impl Session {
 
     fn add_sound_tag(&self, id: u32, tag: String) {
         let Some(tab) = self.active_tab() else { return };
-        let Some(sound) = tab.sounds.iter().find(|s| s.id == id) else { return };
+        let Some(sound) = tab.sounds.iter().find(|s| s.id == id) else {
+            return;
+        };
         let mut tags = sound.tags.clone();
-        if tags.iter().any(|t| t.to_lowercase() == tag.trim().to_lowercase()) {
+        if tags
+            .iter()
+            .any(|t| t.to_lowercase() == tag.trim().to_lowercase())
+        {
             return;
         }
         tags.push(tag);
@@ -1141,7 +1406,9 @@ impl Session {
 
     fn remove_sound_tag(&self, id: u32, tag: String) {
         let Some(tab) = self.active_tab() else { return };
-        let Some(sound) = tab.sounds.iter().find(|s| s.id == id) else { return };
+        let Some(sound) = tab.sounds.iter().find(|s| s.id == id) else {
+            return;
+        };
         let tags: Vec<String> = sound.tags.iter().filter(|t| **t != tag).cloned().collect();
         boards::set_sound_tags(self.ctx.state(), id, tags);
         self.refresh_library();
@@ -1161,7 +1428,10 @@ impl Session {
         let was_on = self.player.borrow().get(tab.id).is_some_and(|b| b.shuffle);
         let filter = self.effective_active_filter(&tab);
         let pool = self.pool(tab.id, &filter);
-        let first = self.player.borrow_mut().toggle_shuffle(tab.id, filter, &pool);
+        let first = self
+            .player
+            .borrow_mut()
+            .toggle_shuffle(tab.id, filter, &pool);
         if was_on {
             self.stop_board_sound(tab.id);
         } else if let Some(first) = first {
@@ -1185,7 +1455,10 @@ impl Session {
             let filter = self.effective_active_filter(&tab);
             let pool = self.pool(tab.id, &filter);
             let shuffle = self.settings().play_all_shuffle;
-            let first = self.player.borrow_mut().start_play_all(tab.id, pool, shuffle);
+            let first = self
+                .player
+                .borrow_mut()
+                .start_play_all(tab.id, pool, shuffle);
             if let Some(first) = first {
                 self.start(first, false);
             }
@@ -1202,19 +1475,31 @@ impl Session {
     }
 
     fn toggle_pause(&self) {
-        let Some((board, p)) = self.playing_on_open_board() else { return };
-        let updated = if p.paused { sounds::resume_sound(&self.ctx, p.id) } else { sounds::pause_sound(&self.ctx, p.id) };
+        let Some((board, p)) = self.playing_on_open_board() else {
+            return;
+        };
+        let updated = if p.paused {
+            sounds::resume_sound(&self.ctx, p.id)
+        } else {
+            sounds::pause_sound(&self.ctx, p.id)
+        };
         if let Some(u) = updated {
             self.player.borrow_mut().on_progress(board, &u);
             self.refresh_library();
             self.refresh_playback();
         } else {
-            self.toast(if p.paused { "Failed to resume" } else { "Failed to pause" });
+            self.toast(if p.paused {
+                "Failed to resume"
+            } else {
+                "Failed to pause"
+            });
         }
     }
 
     fn stop_open_board(&self) {
-        let Some(board) = self.st.borrow().board else { return };
+        let Some(board) = self.st.borrow().board else {
+            return;
+        };
         self.player.borrow_mut().board(board).play_all = false;
         self.stop_board_sound(board);
         self.refresh_boards();
@@ -1223,7 +1508,9 @@ impl Session {
     }
 
     fn seek_to(&self, ms: u64) {
-        let Some((board, p)) = self.playing_on_open_board() else { return };
+        let Some((board, p)) = self.playing_on_open_board() else {
+            return;
+        };
         let ms = ms.min(p.length_in_ms);
         if let Some(u) = sounds::seek_sound(&self.ctx, p.id, ms) {
             self.player.borrow_mut().on_progress(board, &u);
@@ -1234,18 +1521,27 @@ impl Session {
     }
 
     fn seek_ratio(&self, ratio: f32) {
-        let Some((_, p)) = self.playing_on_open_board() else { return };
+        let Some((_, p)) = self.playing_on_open_board() else {
+            return;
+        };
         self.seek_to((ratio.clamp(0.0, 1.0) as f64 * p.length_in_ms as f64) as u64);
     }
 
     fn skip_by(&self, delta_ms: i64) {
-        let Some((_, p)) = self.playing_on_open_board() else { return };
+        let Some((_, p)) = self.playing_on_open_board() else {
+            return;
+        };
         self.seek_to((p.read_in_ms as i64 + delta_ms).max(0) as u64);
     }
 
     fn next(&self) {
         let Some(tab) = self.active_tab() else { return };
-        let filter = self.player.borrow().get(tab.id).map(|b| b.shuffle_filter.clone()).unwrap_or_default();
+        let filter = self
+            .player
+            .borrow()
+            .get(tab.id)
+            .map(|b| b.shuffle_filter.clone())
+            .unwrap_or_default();
         let pool = self.pool(tab.id, &filter);
         let next = self.player.borrow_mut().skip_next(tab.id, &pool);
         self.follow(next);
@@ -1267,10 +1563,13 @@ impl Session {
             s.refresh_settings();
         });
         #[cfg(windows)]
-        self.background(crate::commands::windows_audio::is_vb_cable_properly_setup, |s, ready| {
-            s.st.borrow_mut().vb_ready = ready;
-            s.refresh_settings();
-        });
+        self.background(
+            crate::commands::windows_audio::is_vb_cable_properly_setup,
+            |s, ready| {
+                s.st.borrow_mut().vb_ready = ready;
+                s.refresh_settings();
+            },
+        );
     }
 
     fn install_vb(&self) {

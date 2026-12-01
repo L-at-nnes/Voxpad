@@ -1,10 +1,10 @@
 use crate::audio::analyze;
 use crate::config::sounds_dir;
+use crate::ctx::Ctx;
 use crate::models::{Data, SortMode, Sound, Tab};
 use crate::state::AppState;
 use crate::{hotkeys, metadata};
 use std::path::{Path, PathBuf};
-use crate::ctx::Ctx;
 
 /// Case-insensitive ASCII less-than for alphabetical sorting — symbols keep their natural
 /// position before letters; letters compare regardless of case. Mirrors `Helpers::iLess`.
@@ -14,8 +14,12 @@ fn i_less(a: &str, b: &str) -> std::cmp::Ordering {
 
 pub fn sort_sounds(sounds: &mut [Sound], mode: SortMode) {
     match mode {
-        SortMode::ModifiedDateDescending => sounds.sort_by(|a, b| b.modified_date.cmp(&a.modified_date)),
-        SortMode::ModifiedDateAscending => sounds.sort_by(|a, b| a.modified_date.cmp(&b.modified_date)),
+        SortMode::ModifiedDateDescending => {
+            sounds.sort_by(|a, b| b.modified_date.cmp(&a.modified_date))
+        }
+        SortMode::ModifiedDateAscending => {
+            sounds.sort_by(|a, b| a.modified_date.cmp(&b.modified_date))
+        }
         SortMode::AlphabeticalDescending => sounds.sort_by(|a, b| i_less(&b.name, &a.name)),
         SortMode::AlphabeticalAscending => sounds.sort_by(|a, b| i_less(&a.name, &b.name)),
     }
@@ -23,7 +27,10 @@ pub fn sort_sounds(sounds: &mut [Sound], mode: SortMode) {
 
 fn is_supported_audio(path: &Path) -> bool {
     matches!(
-        path.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).as_deref(),
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_lowercase())
+            .as_deref(),
         Some("mp3") | Some("wav") | Some("flac")
     )
 }
@@ -64,8 +71,11 @@ pub fn add_sounds_from_paths(state: &AppState, tab: &mut Tab, paths: &[String]) 
             sound.content_hash = hash_file(Path::new(&sound.path));
         }
     }
-    let mut known_hashes: std::collections::HashSet<String> =
-        tab.sounds.iter().filter_map(|s| s.content_hash.clone()).collect();
+    let mut known_hashes: std::collections::HashSet<String> = tab
+        .sounds
+        .iter()
+        .filter_map(|s| s.content_hash.clone())
+        .collect();
 
     for raw_path in paths {
         let file = PathBuf::from(raw_path);
@@ -73,14 +83,20 @@ pub fn add_sounds_from_paths(state: &AppState, tab: &mut Tab, paths: &[String]) 
             continue;
         }
 
-        let Some(hash) = hash_file(&file) else { continue };
+        let Some(hash) = hash_file(&file) else {
+            continue;
+        };
         if known_hashes.contains(&hash) {
             continue;
         }
 
         let mut data = state.data_lock();
         let candidate_id = data.sound_id_counter + 1;
-        let file_name = file.file_name().and_then(|n| n.to_str()).unwrap_or("sound").to_string();
+        let file_name = file
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("sound")
+            .to_string();
         let dest_filename = format!("{candidate_id}_{file_name}");
         let dest_path = dest_dir.join(&dest_filename);
         let dest_path_str = dest_path.to_string_lossy().replace('\\', "/");
@@ -92,7 +108,9 @@ pub fn add_sounds_from_paths(state: &AppState, tab: &mut Tab, paths: &[String]) 
         // later would permanently delete the user's original file, wherever it lived on disk.
         if let Err(e) = std::fs::copy(&file, &dest_path) {
             drop(data);
-            log::warn!("Failed to copy {raw_path} to sounds dir: {e} — skipping import of this file");
+            log::warn!(
+                "Failed to copy {raw_path} to sounds dir: {e} — skipping import of this file"
+            );
             continue;
         }
 
@@ -101,7 +119,11 @@ pub fn add_sounds_from_paths(state: &AppState, tab: &mut Tab, paths: &[String]) 
                 data.sound_id_counter += 1;
                 data.sound_id_counter
             },
-            name: file.file_stem().and_then(|n| n.to_str()).unwrap_or("sound").to_string(),
+            name: file
+                .file_stem()
+                .and_then(|n| n.to_str())
+                .unwrap_or("sound")
+                .to_string(),
             modified_date: modified_date_of(&file),
             content_hash: Some(hash.clone()),
             path: dest_path_str,
@@ -138,7 +160,11 @@ pub fn create_tab_with_cover(state: &AppState, name: String, cover: String) -> O
     let id = data.tabs.iter().map(|t| t.id).max().map_or(0, |m| m + 1);
     let tab = Tab {
         id,
-        name: if name.is_empty() { "New soundboard".to_string() } else { name },
+        name: if name.is_empty() {
+            "New soundboard".to_string()
+        } else {
+            name
+        },
         ..Default::default()
     };
     data.tabs.push(tab.clone());
@@ -241,9 +267,16 @@ fn tab_snapshot(state: &AppState, id: u32) -> Option<Tab> {
 /// "Refresh" can re-scan it later. Blocking: hashing and copying files takes a while.
 pub fn import_folder(ctx: &Ctx, id: u32, folder: &Path) -> Option<Tab> {
     let mut tab_clone = tab_snapshot(ctx.state(), id)?;
-    let paths: Vec<String> = walk_files(folder).iter().map(|p| p.to_string_lossy().to_string()).collect();
+    let paths: Vec<String> = walk_files(folder)
+        .iter()
+        .map(|p| p.to_string_lossy().to_string())
+        .collect();
     let folder_path_str = folder.to_string_lossy().replace('\\', "/");
-    if !tab_clone.imported_folders.iter().any(|f| f == &folder_path_str) {
+    if !tab_clone
+        .imported_folders
+        .iter()
+        .any(|f| f == &folder_path_str)
+    {
         tab_clone.imported_folders.push(folder_path_str);
     }
     Some(commit_import(ctx, id, tab_clone, &paths))
@@ -279,7 +312,9 @@ fn walk_files(dir: &Path) -> Vec<PathBuf> {
         if !visited_dirs.insert(canonical) {
             continue;
         }
-        let Ok(entries) = std::fs::read_dir(&current) else { continue };
+        let Ok(entries) = std::fs::read_dir(&current) else {
+            continue;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             if path.is_dir() {
@@ -335,14 +370,20 @@ pub fn delete_sound(state: &AppState, id: u32) -> bool {
             if is_managed {
                 if to_trash {
                     if let Err(e) = move_to_app_trash(&path) {
-                        log::warn!("Failed to move {} to trash ({e}), deleting permanently", path.display());
+                        log::warn!(
+                            "Failed to move {} to trash ({e}), deleting permanently",
+                            path.display()
+                        );
                         let _ = std::fs::remove_file(&path);
                     }
                 } else {
                     let _ = std::fs::remove_file(&path);
                 }
             } else {
-                log::warn!("Refusing to delete sound file outside managed sounds dir: {}", path.display());
+                log::warn!(
+                    "Refusing to delete sound file outside managed sounds dir: {}",
+                    path.display()
+                );
             }
             tab.sounds.remove(pos);
             drop(data);
@@ -378,14 +419,14 @@ fn move_to_app_trash(path: &Path) -> std::io::Result<()> {
     std::fs::rename(path, &dest)
 }
 
-pub fn set_custom_local_volume(
-    ctx: &Ctx,
-    id: u32,
-    local_volume: Option<i32>,
-) -> Option<Sound> {
+pub fn set_custom_local_volume(ctx: &Ctx, id: u32, local_volume: Option<i32>) -> Option<Sound> {
     let state = ctx.state();
     let mut data = state.data_lock();
-    let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
+    let sound = data
+        .tabs
+        .iter_mut()
+        .flat_map(|t| t.sounds.iter_mut())
+        .find(|s| s.id == id)?;
     sound.local_volume = local_volume;
     let result = sound.clone();
     let settings = state.settings_lock().clone();
@@ -399,14 +440,14 @@ pub fn set_custom_local_volume(
     Some(result)
 }
 
-pub fn set_custom_remote_volume(
-    ctx: &Ctx,
-    id: u32,
-    remote_volume: Option<i32>,
-) -> Option<Sound> {
+pub fn set_custom_remote_volume(ctx: &Ctx, id: u32, remote_volume: Option<i32>) -> Option<Sound> {
     let state = ctx.state();
     let mut data = state.data_lock();
-    let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
+    let sound = data
+        .tabs
+        .iter_mut()
+        .flat_map(|t| t.sounds.iter_mut())
+        .find(|s| s.id == id)?;
     sound.remote_volume = remote_volume;
     let result = sound.clone();
     let settings = state.settings_lock().clone();
@@ -420,15 +461,15 @@ pub fn set_custom_remote_volume(
     Some(result)
 }
 
-pub fn set_sound_repeat(
-    ctx: &Ctx,
-    id: u32,
-    repeat: Option<bool>,
-) -> Option<Sound> {
+pub fn set_sound_repeat(ctx: &Ctx, id: u32, repeat: Option<bool>) -> Option<Sound> {
     let state = ctx.state();
     let mut data = state.data_lock();
     let default_loop = state.settings_lock().default_loop;
-    let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
+    let sound = data
+        .tabs
+        .iter_mut()
+        .flat_map(|t| t.sounds.iter_mut())
+        .find(|s| s.id == id)?;
     sound.repeat = repeat;
     let result = sound.clone();
     drop(data);
@@ -447,13 +488,19 @@ fn normalize_tags(raw: Vec<String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     raw.into_iter()
         .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty() && t.chars().count() <= MAX_TAG_LEN && seen.insert(t.to_lowercase()))
+        .filter(|t| {
+            !t.is_empty() && t.chars().count() <= MAX_TAG_LEN && seen.insert(t.to_lowercase())
+        })
         .collect()
 }
 
 pub fn set_sound_tags(state: &AppState, id: u32, tags: Vec<String>) -> Option<Sound> {
     let mut data = state.data_lock();
-    let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
+    let sound = data
+        .tabs
+        .iter_mut()
+        .flat_map(|t| t.sounds.iter_mut())
+        .find(|s| s.id == id)?;
     sound.tags = normalize_tags(tags);
     let result = sound.clone();
     drop(data);
@@ -510,7 +557,9 @@ pub fn delete_tag(state: &AppState, id: u32, tag: String) -> Option<Tab> {
     let mut data = state.data_lock();
     let tab = data.tabs.iter_mut().find(|t| t.id == id)?;
     tab.tags.retain(|t| *t != tag);
-    tab.sounds.iter_mut().for_each(|s| s.tags.retain(|t| *t != tag));
+    tab.sounds
+        .iter_mut()
+        .for_each(|s| s.tags.retain(|t| *t != tag));
     let result = tab.clone();
     drop(data);
     persist(state);
@@ -721,7 +770,11 @@ fn move_tag_between_boards(
     }
     // the destination learns the tag, then the other tags the moved sounds brought along
     dest.tags.push(spelled);
-    dest.tags.extend(src_tags.into_iter().filter(|t| moved.iter().any(|s| s.tags.contains(t))));
+    dest.tags.extend(
+        src_tags
+            .into_iter()
+            .filter(|t| moved.iter().any(|s| s.tags.contains(t))),
+    );
     dest.tags.extend(moved.iter().flat_map(|s| s.tags.clone()));
     dest.tags = normalize_tags(std::mem::take(&mut dest.tags));
     dest.sounds.extend(moved);
@@ -733,7 +786,9 @@ fn move_tag_between_boards(
 /// Returns every board, or `None` if the request was invalid.
 pub fn move_tag_to_board(state: &AppState, id: u32, tag: String, dest: u32) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
-    if !move_tag_between_boards(&mut data, id, dest, &tag, &mut |s, to| move_sound_file(s, id, to)) {
+    if !move_tag_between_boards(&mut data, id, dest, &tag, &mut |s, to| {
+        move_sound_file(s, id, to)
+    }) {
         return None;
     }
     let result = data.tabs.clone();
@@ -746,7 +801,9 @@ pub fn move_tag_to_board(state: &AppState, id: u32, tag: String, dest: u32) -> O
 /// board (two of them changed), or `None` if the request was invalid.
 pub fn tag_to_board(state: &AppState, id: u32, tag: String, name: String) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
-    split_tag_into_board(&mut data, id, &tag, &name, &mut |s, to| move_sound_file(s, id, to))?;
+    split_tag_into_board(&mut data, id, &tag, &name, &mut |s, to| {
+        move_sound_file(s, id, to)
+    })?;
     let result = data.tabs.clone();
     drop(data);
     persist(state);
@@ -757,7 +814,9 @@ pub fn tag_to_board(state: &AppState, id: u32, tag: String, name: String) -> Opt
 /// every remaining board, or `None` if the request was invalid.
 pub fn board_to_tag(state: &AppState, id: u32, dest: u32, tag: String) -> Option<Vec<Tab>> {
     let mut data = state.data_lock();
-    if !merge_board_into_tag(&mut data, id, dest, &tag, &mut |s, to| move_sound_file(s, id, to)) {
+    if !merge_board_into_tag(&mut data, id, dest, &tag, &mut |s, to| {
+        move_sound_file(s, id, to)
+    }) {
         return None;
     }
     let result = data.tabs.clone();
@@ -773,7 +832,11 @@ pub fn board_to_tag(state: &AppState, id: u32, dest: u32, tag: String) -> Option
 
 pub fn set_hotkey(state: &AppState, id: u32, hotkeys_list: Vec<i32>) -> Option<Sound> {
     let mut data = state.data_lock();
-    let sound = data.tabs.iter_mut().flat_map(|t| t.sounds.iter_mut()).find(|s| s.id == id)?;
+    let sound = data
+        .tabs
+        .iter_mut()
+        .flat_map(|t| t.sounds.iter_mut())
+        .find(|s| s.id == id)?;
     sound.hotkeys = hotkeys_list;
     sound.hotkey_sequence = hotkeys::get_key_sequence(&sound.hotkeys);
     let result = sound.clone();
@@ -830,11 +893,20 @@ mod tests {
     }
 
     fn tab(id: u32, name: &str, tags: &[&str], sounds: Vec<Sound>) -> Tab {
-        Tab { id, name: name.into(), tags: tags.iter().map(|t| t.to_string()).collect(), sounds, ..Default::default() }
+        Tab {
+            id,
+            name: name.into(),
+            tags: tags.iter().map(|t| t.to_string()).collect(),
+            sounds,
+            ..Default::default()
+        }
     }
 
     fn data(tabs: Vec<Tab>) -> Data {
-        Data { tabs, ..Default::default() }
+        Data {
+            tabs,
+            ..Default::default()
+        }
     }
 
     fn ids(t: &Tab) -> Vec<u32> {
@@ -848,14 +920,25 @@ mod tests {
     #[test]
     fn move_tag_takes_the_tag_and_its_sounds_to_the_other_board() {
         let mut d = data(vec![
-            tab(0, "A", &["Memes", "Music"], vec![
-                sound(1, "a", &["Memes"]),
-                sound(2, "b", &["Memes", "Music"]),
-                sound(3, "c", &["Music"]),
-            ]),
+            tab(
+                0,
+                "A",
+                &["Memes", "Music"],
+                vec![
+                    sound(1, "a", &["Memes"]),
+                    sound(2, "b", &["Memes", "Music"]),
+                    sound(3, "c", &["Music"]),
+                ],
+            ),
             tab(1, "B", &["Loud"], vec![sound(4, "d", &["Loud"])]),
         ]);
-        assert!(move_tag_between_boards(&mut d, 0, 1, "Memes", &mut ok_mover));
+        assert!(move_tag_between_boards(
+            &mut d,
+            0,
+            1,
+            "Memes",
+            &mut ok_mover
+        ));
         let (a, b) = (&d.tabs[0], &d.tabs[1]);
         assert_eq!(ids(a), vec![3]);
         assert_eq!(a.tags, vec!["Music"]);
@@ -872,7 +955,13 @@ mod tests {
             tab(0, "A", &["memes"], vec![sound(1, "a", &["memes"])]),
             tab(1, "B", &["Memes"], vec![sound(2, "b", &["Memes"])]),
         ]);
-        assert!(move_tag_between_boards(&mut d, 0, 1, "memes", &mut ok_mover));
+        assert!(move_tag_between_boards(
+            &mut d,
+            0,
+            1,
+            "memes",
+            &mut ok_mover
+        ));
         assert_eq!(d.tabs[1].tags, vec!["Memes"]);
         assert_eq!(d.tabs[1].sounds[0].tags, vec!["Memes"]);
         assert_eq!(ids(&d.tabs[1]), vec![1, 2]);
@@ -882,7 +971,12 @@ mod tests {
     #[test]
     fn move_tag_leaves_behind_sounds_whose_file_cannot_move() {
         let mut d = data(vec![
-            tab(0, "A", &["t"], vec![sound(1, "a", &["t"]), sound(2, "b", &["t"])]),
+            tab(
+                0,
+                "A",
+                &["t"],
+                vec![sound(1, "a", &["t"]), sound(2, "b", &["t"])],
+            ),
             tab(1, "B", &[], vec![]),
         ]);
         let mut mover = |s: &Sound, to: u32| if s.id == 1 { None } else { ok_mover(s, to) };
@@ -895,7 +989,10 @@ mod tests {
 
     #[test]
     fn move_tag_rejects_bad_input() {
-        let mut d = data(vec![tab(0, "A", &["t"], vec![sound(1, "a", &["t"])]), tab(1, "B", &[], vec![])]);
+        let mut d = data(vec![
+            tab(0, "A", &["t"], vec![sound(1, "a", &["t"])]),
+            tab(1, "B", &[], vec![]),
+        ]);
         assert!(!move_tag_between_boards(&mut d, 0, 0, "t", &mut ok_mover));
         assert!(!move_tag_between_boards(&mut d, 0, 7, "t", &mut ok_mover));
         assert!(!move_tag_between_boards(&mut d, 0, 1, "", &mut ok_mover));
@@ -905,14 +1002,22 @@ mod tests {
 
     #[test]
     fn reorder_follows_the_given_ids() {
-        let mut tabs = vec![tab(0, "A", &[], vec![]), tab(3, "B", &[], vec![]), tab(5, "C", &[], vec![])];
+        let mut tabs = vec![
+            tab(0, "A", &[], vec![]),
+            tab(3, "B", &[], vec![]),
+            tab(5, "C", &[], vec![]),
+        ];
         reorder_tabs_by_ids(&mut tabs, &[5, 0, 3]);
         assert_eq!(tabs.iter().map(|t| t.id).collect::<Vec<_>>(), vec![5, 0, 3]);
     }
 
     #[test]
     fn reorder_ignores_unknown_and_repeated_ids_and_keeps_missing_ones() {
-        let mut tabs = vec![tab(0, "A", &[], vec![]), tab(3, "B", &[], vec![]), tab(5, "C", &[], vec![])];
+        let mut tabs = vec![
+            tab(0, "A", &[], vec![]),
+            tab(3, "B", &[], vec![]),
+            tab(5, "C", &[], vec![]),
+        ];
         reorder_tabs_by_ids(&mut tabs, &[5, 9, 5]);
         assert_eq!(tabs.iter().map(|t| t.id).collect::<Vec<_>>(), vec![5, 0, 3]);
     }
@@ -946,13 +1051,24 @@ mod tests {
 
     #[test]
     fn split_new_id_survives_earlier_deletions() {
-        let mut d = data(vec![tab(0, "A", &["t"], vec![sound(1, "a", &["t"])]), tab(5, "B", &[], vec![])]);
-        assert_eq!(split_tag_into_board(&mut d, 0, "t", "T", &mut ok_mover), Some(6));
+        let mut d = data(vec![
+            tab(0, "A", &["t"], vec![sound(1, "a", &["t"])]),
+            tab(5, "B", &[], vec![]),
+        ]);
+        assert_eq!(
+            split_tag_into_board(&mut d, 0, "t", "T", &mut ok_mover),
+            Some(6)
+        );
     }
 
     #[test]
     fn split_keeps_sounds_whose_file_cannot_move() {
-        let mut d = data(vec![tab(0, "Main", &["t"], vec![sound(1, "a", &["t"]), sound(2, "b", &["t"])])]);
+        let mut d = data(vec![tab(
+            0,
+            "Main",
+            &["t"],
+            vec![sound(1, "a", &["t"]), sound(2, "b", &["t"])],
+        )]);
         let mut mover = |s: &Sound, to: u32| if s.id == 1 { None } else { ok_mover(s, to) };
         split_tag_into_board(&mut d, 0, "t", "T", &mut mover).unwrap();
         assert_eq!(ids(&d.tabs[0]), vec![1]);
@@ -983,7 +1099,12 @@ mod tests {
     fn merge_moves_every_sound_with_the_tag_and_removes_the_board() {
         let mut d = data(vec![
             tab(0, "Dest", &["Music"], vec![sound(1, "z", &["Music"])]),
-            tab(1, "Funny", &["Loud"], vec![sound(2, "a", &["Loud"]), sound(3, "b", &[])]),
+            tab(
+                1,
+                "Funny",
+                &["Loud"],
+                vec![sound(2, "a", &["Loud"]), sound(3, "b", &[])],
+            ),
         ]);
         assert!(merge_board_into_tag(&mut d, 1, 0, "Funny", &mut ok_mover));
         assert_eq!(d.tabs.len(), 1);
@@ -1022,11 +1143,20 @@ mod tests {
 
     #[test]
     fn merge_rejects_bad_input() {
-        let mut d = data(vec![tab(0, "A", &[], vec![sound(1, "a", &[])]), tab(1, "B", &[], vec![])]);
+        let mut d = data(vec![
+            tab(0, "A", &[], vec![sound(1, "a", &[])]),
+            tab(1, "B", &[], vec![]),
+        ]);
         assert!(!merge_board_into_tag(&mut d, 0, 0, "t", &mut ok_mover));
         assert!(!merge_board_into_tag(&mut d, 0, 7, "t", &mut ok_mover));
         assert!(!merge_board_into_tag(&mut d, 0, 1, "  ", &mut ok_mover));
-        assert!(!merge_board_into_tag(&mut d, 0, 1, &"x".repeat(33), &mut ok_mover));
+        assert!(!merge_board_into_tag(
+            &mut d,
+            0,
+            1,
+            &"x".repeat(33),
+            &mut ok_mover
+        ));
         assert_eq!(d.tabs.len(), 2);
         assert_eq!(ids(&d.tabs[0]), vec![1]);
     }

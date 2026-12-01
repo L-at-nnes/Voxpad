@@ -49,7 +49,8 @@ impl HotkeyManager {
         let pressed_keys = self.pressed_keys.lock().unwrap().clone();
 
         if !settings.stop_hotkey.is_empty()
-            && (pressed_keys == settings.stop_hotkey || is_close_match(&pressed_keys, &settings.stop_hotkey))
+            && (pressed_keys == settings.stop_hotkey
+                || is_close_match(&pressed_keys, &settings.stop_hotkey))
         {
             if let Some(engine) = self.ctx.engine() {
                 engine.stop_all();
@@ -66,7 +67,10 @@ impl HotkeyManager {
                     .map(|t| get_best_match(t.sounds.iter(), &pressed_keys))
                     .flatten()
             } else {
-                get_best_match(data.tabs.iter().flat_map(|t| t.sounds.iter()), &pressed_keys)
+                get_best_match(
+                    data.tabs.iter().flat_map(|t| t.sounds.iter()),
+                    &pressed_keys,
+                )
             }
         };
 
@@ -89,7 +93,13 @@ impl HotkeyManager {
                     // decode+play off to its own thread instead.
                     std::thread::spawn(move || {
                         let remote_device_name = settings.outputs.first().cloned();
-                        engine.play(tab_id, &sound, &settings, remote_device_name.as_deref(), false);
+                        engine.play(
+                            tab_id,
+                            &sound,
+                            &settings,
+                            remote_device_name.as_deref(),
+                            false,
+                        );
                     });
                 }
             }
@@ -120,7 +130,10 @@ impl HotkeyManager {
 /// Finds the sound whose hotkey chord best matches `pressed_keys`: an exact match wins
 /// outright; otherwise the shortest chord that's a subset of what's held down. Mirrors
 /// `getBestMatch` in the old `hotkeys.cpp`.
-fn get_best_match<'a>(sounds: impl Iterator<Item = &'a Sound>, pressed_keys: &[i32]) -> Option<Sound> {
+fn get_best_match<'a>(
+    sounds: impl Iterator<Item = &'a Sound>,
+    pressed_keys: &[i32],
+) -> Option<Sound> {
     let mut best: Option<&Sound> = None;
     for sound in sounds {
         if sound.hotkeys.is_empty() {

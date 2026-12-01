@@ -22,8 +22,13 @@ pub fn init_logging() {
         let _ = std::fs::create_dir_all(parent);
     }
 
-    let mut builder = env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
-    if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+    let mut builder =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"));
+    if let Ok(file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_path)
+    {
         builder.target(env_logger::Target::Pipe(Box::new(file)));
     }
     builder.init();

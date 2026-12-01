@@ -18,7 +18,10 @@ pub use platform::get_key_name;
 /// Joins key codes into a display string like "Ctrl + Shift + A" — mirrors
 /// `Hotkeys::getKeySequence` in the old `hotkeys.cpp`.
 pub fn get_key_sequence(keys: &[i32]) -> String {
-    keys.iter().map(|k| get_key_name(*k)).collect::<Vec<_>>().join(" + ")
+    keys.iter()
+        .map(|k| get_key_name(*k))
+        .collect::<Vec<_>>()
+        .join(" + ")
 }
 
 /// True if every key in `keys` is currently pressed (a subset match), mirrors

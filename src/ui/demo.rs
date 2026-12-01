@@ -42,7 +42,12 @@ pub fn demo_config() -> Config {
         ],
         ..Default::default()
     };
-    let list = |id: u32, name: &str| Tab { id, name: name.into(), view_mode: Some(TabViewMode::List), ..Default::default() };
+    let list = |id: u32, name: &str| Tab {
+        id,
+        name: name.into(),
+        view_mode: Some(TabViewMode::List),
+        ..Default::default()
+    };
     Config {
         data: Data {
             tabs: vec![

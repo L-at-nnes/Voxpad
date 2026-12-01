@@ -192,7 +192,8 @@ impl AudioEngine {
         force_no_repeat: bool,
     ) -> Option<PlayingSound> {
         self.pending_plays.fetch_add(1, Ordering::SeqCst);
-        let result = self.play_serialized(tab_id, sound, settings, remote_device_name, force_no_repeat);
+        let result =
+            self.play_serialized(tab_id, sound, settings, remote_device_name, force_no_repeat);
         self.pending_plays.fetch_sub(1, Ordering::SeqCst);
         if result.is_none() {
             // The previous sound was already faded out for nothing; its stop_complete may have
@@ -250,7 +251,16 @@ impl AudioEngine {
                 thread_event_tx,
             );
             let remote_stream = remote_device.and_then(|d| {
-                build_stream(&d, thread_samples, sample_rate, total_frames, thread_control, false, id, sync_channel(1).0)
+                build_stream(
+                    &d,
+                    thread_samples,
+                    sample_rate,
+                    total_frames,
+                    thread_control,
+                    false,
+                    id,
+                    sync_channel(1).0,
+                )
             });
 
             if local_stream.is_none() {
@@ -376,9 +386,15 @@ impl AudioEngine {
         } else {
             (position_ms as f64 / length_ms as f64 * handle.total_frames as f64) as u64
         };
-        handle.control.seek_to_frame.store(target_frame, Ordering::SeqCst);
+        handle
+            .control
+            .seek_to_frame
+            .store(target_frame, Ordering::SeqCst);
         handle.control.should_seek.store(true, Ordering::SeqCst);
-        handle.control.position_frames.store(target_frame, Ordering::Relaxed);
+        handle
+            .control
+            .position_frames
+            .store(target_frame, Ordering::Relaxed);
         Some(self.snapshot(id, handle))
     }
 
@@ -399,7 +415,10 @@ impl AudioEngine {
     pub fn set_local_volume_for_sound(&self, sound_id: u32, factor: f32) {
         for handle in self.playing_lock().values() {
             if handle.sound.id == sound_id {
-                handle.control.local_volume_bits.store(factor.to_bits(), Ordering::Relaxed);
+                handle
+                    .control
+                    .local_volume_bits
+                    .store(factor.to_bits(), Ordering::Relaxed);
             }
         }
     }
@@ -407,7 +426,10 @@ impl AudioEngine {
     pub fn set_remote_volume_for_sound(&self, sound_id: u32, factor: f32) {
         for handle in self.playing_lock().values() {
             if handle.sound.id == sound_id {
-                handle.control.remote_volume_bits.store(factor.to_bits(), Ordering::Relaxed);
+                handle
+                    .control
+                    .remote_volume_bits
+                    .store(factor.to_bits(), Ordering::Relaxed);
             }
         }
     }
@@ -421,8 +443,14 @@ impl AudioEngine {
         for handle in self.playing_lock().values() {
             let local = Self::volume_factor(&handle.sound, settings);
             let remote = Self::remote_volume_factor(&handle.sound, settings);
-            handle.control.local_volume_bits.store(local.to_bits(), Ordering::Relaxed);
-            handle.control.remote_volume_bits.store(remote.to_bits(), Ordering::Relaxed);
+            handle
+                .control
+                .local_volume_bits
+                .store(local.to_bits(), Ordering::Relaxed);
+            handle
+                .control
+                .remote_volume_bits
+                .store(remote.to_bits(), Ordering::Relaxed);
         }
     }
 
@@ -519,7 +547,8 @@ impl AudioEngine {
             tab_active.retain(|_, active_id| *active_id != id);
         }
         // tells the UI a stop (button, hotkey, skip) has really happened
-        self.ctx.emit(Event::SoundStopped(self.snapshot(id, &handle)));
+        self.ctx
+            .emit(Event::SoundStopped(self.snapshot(id, &handle)));
         self.notify_if_idle();
     }
 }
@@ -537,7 +566,12 @@ fn decode_to_stereo(path: &Path) -> Option<(Vec<f32>, u32, u64)> {
     }
 
     let probed = symphonia::default::get_probe()
-        .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
+        .format(
+            &hint,
+            mss,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
         .ok()?;
     let mut format = probed.format;
 
@@ -548,7 +582,9 @@ fn decode_to_stereo(path: &Path) -> Option<(Vec<f32>, u32, u64)> {
         .clone();
     let track_id = track.id;
     let sample_rate = track.codec_params.sample_rate.unwrap_or(44100);
-    let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &Default::default()).ok()?;
+    let mut decoder = symphonia::default::get_codecs()
+        .make(&track.codec_params, &Default::default())
+        .ok()?;
 
     let mut stereo: Vec<f32> = Vec::new();
     loop {
@@ -619,7 +655,11 @@ fn build_sinc_table(cutoff: f64) -> Vec<f32> {
         for (tap, coeff) in row.iter_mut().enumerate() {
             // Distance (in source frames) from this tap's frame to the read position.
             let x = tap as f64 - (half - 1.0) - frac;
-            let sinc = if x.abs() < 1e-9 { 1.0 } else { (PI * x * cutoff).sin() / (PI * x * cutoff) };
+            let sinc = if x.abs() < 1e-9 {
+                1.0
+            } else {
+                (PI * x * cutoff).sin() / (PI * x * cutoff)
+            };
             let window = 0.5 * (1.0 + (PI * x / half).cos()); // Hann
             *coeff = sinc * window;
         }
@@ -784,7 +824,10 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
 
         let g = volume * *fade_gain;
         let (l, r) = match sinc {
-            None => (samples[(idx * 2) as usize] * g, samples[(idx * 2 + 1) as usize] * g),
+            None => (
+                samples[(idx * 2) as usize] * g,
+                samples[(idx * 2 + 1) as usize] * g,
+            ),
             Some(table) => {
                 let phase = ((*cursor - idx as f64) * SINC_PHASES as f64).round() as usize;
                 let coeffs = &table[phase * SINC_TAPS..][..SINC_TAPS];
@@ -819,7 +862,9 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
     }
 
     if is_local {
-        control.position_frames.store((*cursor as u64).min(total_frames), Ordering::Relaxed);
+        control
+            .position_frames
+            .store((*cursor as u64).min(total_frames), Ordering::Relaxed);
         if finished {
             let _ = finished_tx.try_send(EngineEvent::Finished(id));
         }
@@ -1028,12 +1073,18 @@ mod tests {
     /// nearest-sample resampling only managed ~28 dB here (audibly gritty, "8-bit" sounding).
     #[test]
     fn resampling_keeps_tones_clean() {
-        for (src_rate, device_rate, freq) in
-            [(44100, 48000, 1000.0), (44100, 48000, 5000.0), (22050, 48000, 3000.0), (48000, 44100, 5000.0)]
-        {
+        for (src_rate, device_rate, freq) in [
+            (44100, 48000, 1000.0),
+            (44100, 48000, 5000.0),
+            (22050, 48000, 3000.0),
+            (48000, 44100, 5000.0),
+        ] {
             let snr = resampled_tone_snr_db(src_rate, device_rate, freq);
             println!("{src_rate} -> {device_rate} Hz, {freq} Hz tone: SNR {snr:.1} dB");
-            assert!(snr > 60.0, "{src_rate} -> {device_rate} Hz, {freq} Hz tone: SNR only {snr:.1} dB");
+            assert!(
+                snr > 60.0,
+                "{src_rate} -> {device_rate} Hz, {freq} Hz tone: SNR only {snr:.1} dB"
+            );
         }
     }
 
@@ -1091,9 +1142,20 @@ mod tests {
         let control = Arc::new(PlaybackControl::new(1.0, 1.0));
         let (tx, rx) = sync_channel::<EngineEvent>(16);
 
-        let stream = build_stream(&device, samples, sample_rate, total_frames, control, true, 99, tx)
-            .expect("build_stream returned None — could not open the real output device");
-        stream.play().expect("failed to start the real output stream");
+        let stream = build_stream(
+            &device,
+            samples,
+            sample_rate,
+            total_frames,
+            control,
+            true,
+            99,
+            tx,
+        )
+        .expect("build_stream returned None — could not open the real output device");
+        stream
+            .play()
+            .expect("failed to start the real output stream");
 
         let got_finished = match rx.recv_timeout(std::time::Duration::from_secs(5)) {
             Ok(EngineEvent::Finished(id)) => {

@@ -5,15 +5,20 @@ pub fn play_sound(ctx: &Ctx, id: u32, no_repeat: bool) -> Option<PlayingSound> {
     let state = ctx.state();
     let (tab_id, sound) = {
         let data = state.data_lock();
-        data.tabs
-            .iter()
-            .find_map(|t| t.sounds.iter().find(|s| s.id == id).map(|s| (t.id, s.clone())))?
+        data.tabs.iter().find_map(|t| {
+            t.sounds
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| (t.id, s.clone()))
+        })?
     };
 
     let settings = state.settings_lock().clone();
     let remote_device = settings.outputs.first().map(|s| s.as_str());
 
-    let result = ctx.engine()?.play(tab_id, &sound, &settings, remote_device, no_repeat);
+    let result = ctx
+        .engine()?
+        .play(tab_id, &sound, &settings, remote_device, no_repeat);
     if result.is_none() {
         log::warn!("Failed to play sound {id}");
     }

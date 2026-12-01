@@ -45,5 +45,6 @@ pub fn render(width: u32, height: u32) -> Vec<Rgb8Pixel> {
 /// Writes an RGB8 buffer produced by [`render`] as a PNG file.
 pub fn save_png(path: &std::path::Path, width: u32, height: u32, pixels: &[Rgb8Pixel]) {
     let bytes: Vec<u8> = pixels.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
-    image::save_buffer(path, &bytes, width, height, image::ColorType::Rgb8).expect("failed to write the png");
+    image::save_buffer(path, &bytes, width, height, image::ColorType::Rgb8)
+        .expect("failed to write the png");
 }

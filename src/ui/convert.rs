@@ -15,7 +15,11 @@ fn hash(name: &str) -> u32 {
 /// A calm flat colour for a board without a cover: warm or violet, picked from the name.
 pub fn board_tint(name: &str) -> Color {
     let h = hash(if name.is_empty() { "voxpad" } else { name });
-    let hue = if h % 2 == 0 { 15.0 + (h >> 3) as f32 % 45.0 } else { 290.0 + (h >> 3) as f32 % 50.0 };
+    let hue = if h % 2 == 0 {
+        15.0 + (h >> 3) as f32 % 45.0
+    } else {
+        290.0 + (h >> 3) as f32 % 50.0
+    };
     Color::from_hsva(hue, 0.36, 0.5, 1.0)
 }
 
@@ -28,11 +32,18 @@ pub fn sound_tint(name: &str) -> Color {
 
 /// Up to two letters standing for a board name: "My Board" -> "MB", "stream" -> "ST".
 pub fn initials(name: &str) -> String {
-    let parts: Vec<&str> = name.split(|c: char| c.is_whitespace() || "_-.".contains(c)).filter(|p| !p.is_empty()).collect();
+    let parts: Vec<&str> = name
+        .split(|c: char| c.is_whitespace() || "_-.".contains(c))
+        .filter(|p| !p.is_empty())
+        .collect();
     let letters: String = match parts.as_slice() {
         [] => return "?".into(),
         [one] => one.chars().take(2).collect(),
-        [first, second, ..] => first.chars().take(1).chain(second.chars().take(1)).collect(),
+        [first, second, ..] => first
+            .chars()
+            .take(1)
+            .chain(second.chars().take(1))
+            .collect(),
     };
     letters.to_uppercase()
 }

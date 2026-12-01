@@ -36,7 +36,8 @@ fn save(img: &DynamicImage, stem: &Path) -> Option<PathBuf> {
     }
     let path = stem.with_extension("jpg");
     let mut out = std::io::BufWriter::new(std::fs::File::create(&path).ok()?);
-    let encoded = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY).encode_image(&img.to_rgb8());
+    let encoded =
+        JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY).encode_image(&img.to_rgb8());
     if encoded.is_err() {
         let _ = std::fs::remove_file(&path);
         return None;
@@ -70,7 +71,9 @@ fn process_cover(tab_id: u32, source: &Path) -> Option<(String, String)> {
 
 /// Deletes the board's stored cover files (only ever files inside its own covers folder).
 fn remove_files(tab: &Tab) {
-    let Ok(dir) = covers_dir(tab.id).canonicalize() else { return };
+    let Ok(dir) = covers_dir(tab.id).canonicalize() else {
+        return;
+    };
     for p in [&tab.cover, &tab.cover_thumb] {
         let path = PathBuf::from(p);
         if path.canonicalize().is_ok_and(|c| c.starts_with(&dir)) {
@@ -123,7 +126,11 @@ pub fn migrate(state: &AppState) {
             continue;
         };
         let mut data = state.data_lock();
-        match data.tabs.iter_mut().find(|t| t.id == id && t.cover == source) {
+        match data
+            .tabs
+            .iter_mut()
+            .find(|t| t.id == id && t.cover == source)
+        {
             Some(tab) => {
                 tab.cover = cover;
                 tab.cover_thumb = thumb;
@@ -146,7 +153,9 @@ mod tests {
     use image::{ImageBuffer, Rgb};
 
     fn wide(w: u32, h: u32) -> DynamicImage {
-        DynamicImage::ImageRgb8(ImageBuffer::from_fn(w, h, |x, y| Rgb([(x % 256) as u8, (y % 256) as u8, 90])))
+        DynamicImage::ImageRgb8(ImageBuffer::from_fn(w, h, |x, y| {
+            Rgb([(x % 256) as u8, (y % 256) as u8, 90])
+        }))
     }
 
     #[test]
@@ -168,7 +177,10 @@ mod tests {
         let id = 900_003;
         let src = std::env::temp_dir().join(format!("voxpad-cover-{}.png", std::process::id()));
         wide(3000, 400).save(&src).unwrap();
-        let mut tab = Tab { id, ..Default::default() };
+        let mut tab = Tab {
+            id,
+            ..Default::default()
+        };
 
         assert!(set_cover(&mut tab, &src.to_string_lossy()));
         let (first, first_thumb) = (tab.cover.clone(), tab.cover_thumb.clone());
