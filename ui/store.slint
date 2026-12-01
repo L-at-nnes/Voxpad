@@ -70,6 +70,8 @@ export global Store {
     in property <bool> has-cover;
     in property <color> cover-tint;
     in property <[TagItem]> tags;
+    // index of the board a tag is being dragged over, -1 when none
+    in-out property <int> drag-over-board: -1;
     // the board's real tags, `active` when the selected sound carries them
     in property <[TagItem]> sound-tags;
 

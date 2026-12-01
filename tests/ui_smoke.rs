@@ -230,3 +230,115 @@ fn the_window_renders_the_board_and_saves_a_picture() {
     headless::save_png(&out, w, h_px, &pixels);
     drop(h);
 }
+
+// ---- drag and drop -----------------------------------------------------------------------
+// The geometry below is the 1600x900 layout: the board rail is 76 px wide with its first button
+// centred at y = 96 and a 60 px pitch; the tag rail starts at x = 76 with 44 px rows from y = 54.
+
+use slint::platform::{PointerEventButton, WindowEvent};
+use slint::{LogicalPosition, PhysicalSize};
+
+fn pointer(h: &Harness, event: fn(LogicalPosition) -> WindowEvent, x: f32, y: f32) {
+    h.ui.window()
+        .dispatch_event(event(LogicalPosition::new(x, y)));
+}
+
+fn press(p: LogicalPosition) -> WindowEvent {
+    WindowEvent::PointerPressed {
+        position: p,
+        button: PointerEventButton::Left,
+    }
+}
+fn release(p: LogicalPosition) -> WindowEvent {
+    WindowEvent::PointerReleased {
+        position: p,
+        button: PointerEventButton::Left,
+    }
+}
+fn moved(p: LogicalPosition) -> WindowEvent {
+    WindowEvent::PointerMoved { position: p }
+}
+
+fn drag(h: &Harness, from: (f32, f32), to: (f32, f32)) {
+    pointer(h, press, from.0, from.1);
+    // a few steps so the drag threshold is crossed like with a real mouse
+    for step in 1..=4 {
+        let t = step as f32 / 4.0;
+        pointer(
+            h,
+            moved,
+            from.0 + (to.0 - from.0) * t,
+            from.1 + (to.1 - from.1) * t,
+        );
+    }
+    pointer(h, release, to.0, to.1);
+}
+
+fn board_ids(h: &Harness) -> Vec<i32> {
+    h.ui.global::<Store>()
+        .get_boards()
+        .iter()
+        .map(|b| b.id)
+        .collect()
+}
+
+fn tag_names(h: &Harness) -> Vec<String> {
+    h.ui.global::<Store>()
+        .get_tags()
+        .iter()
+        .filter(|t| t.kind == 2)
+        .map(|t| t.name.to_string())
+        .collect()
+}
+
+#[test]
+fn dragging_a_board_down_the_rail_reorders_it() {
+    let h = harness("drag_board");
+    h.ui.window().set_size(PhysicalSize::new(1600, 900));
+    assert_eq!(board_ids(&h), vec![0, 1, 2, 3]);
+    drag(&h, (38.0, 96.0), (38.0, 216.0));
+    assert_eq!(board_ids(&h), vec![1, 2, 0, 3]);
+    // a drag is not a click: the board that was dragged did not become the active one by it
+    assert_eq!(h.ui.global::<Store>().get_board_name(), "Stream");
+}
+
+#[test]
+fn a_plain_click_on_a_board_still_selects_it() {
+    let h = harness("click_board");
+    h.ui.window().set_size(PhysicalSize::new(1600, 900));
+    pointer(&h, press, 38.0, 156.0);
+    pointer(&h, release, 38.0, 156.0);
+    assert_eq!(h.ui.global::<Store>().get_board_name(), "Games");
+}
+
+#[test]
+fn dragging_a_tag_up_the_rail_reorders_it() {
+    let h = harness("drag_tag");
+    h.ui.window().set_size(PhysicalSize::new(1600, 900));
+    assert_eq!(tag_names(&h), vec!["Effects", "Crowd", "Games"]);
+    // Games is the fifth row (index 4), Effects the third
+    drag(
+        &h,
+        (180.0, 54.0 + 4.0 * 44.0 + 20.0),
+        (180.0, 54.0 + 2.0 * 44.0 + 20.0),
+    );
+    assert_eq!(tag_names(&h), vec!["Games", "Effects", "Crowd"]);
+}
+
+#[test]
+fn dragging_a_tag_over_a_board_targets_that_board_and_clears_on_release() {
+    let h = harness("drag_tag_board");
+    h.ui.window().set_size(PhysicalSize::new(1600, 900));
+    let store = h.ui.global::<Store>();
+    let from = (180.0, 54.0 + 2.0 * 44.0 + 20.0);
+    pointer(&h, press, from.0, from.1);
+    pointer(&h, moved, 120.0, from.1);
+    pointer(&h, moved, 38.0, 156.0);
+    // the second board of the rail is under the pointer
+    assert_eq!(store.get_drag_over_board(), 1);
+    pointer(&h, release, 38.0, 156.0);
+    assert_eq!(store.get_drag_over_board(), -1);
+    // the tag was handed to the move action: the tag's sounds are no longer all there
+    // (the demo files do not exist, so nothing moves on disk, but the tag must not crash anything)
+    assert_eq!(store.get_board_name(), "Stream");
+}

@@ -8,8 +8,24 @@ component BoardButton inherits Rectangle {
     in property <BoardItem> board;
     in property <bool> first;
     in property <bool> last;
+    // 0 nothing, 1 a drop line above, 2 a drop line below
+    in property <int> mark: 0;
+    // a tag is being dragged over this board
+    in property <bool> tag-over: false;
+    in property <bool> lifted: false;
+    callback drag-delta(length);
+    callback drag-end;
 
     height: 56px;
+    opacity: root.lifted ? 0.5 : 1;
+
+    if root.mark != 0: Rectangle {
+        y: root.mark == 1 ? 0px : parent.height - self.height;
+        x: 8px;
+        width: parent.width - 16px;
+        height: 2px;
+        background: Theme.accent;
+    }
 
     // the active board is marked by a bar on the rail's edge
     Rectangle {
@@ -27,7 +43,7 @@ component BoardButton inherits Rectangle {
         height: 48px;
         border-radius: 14px;
         background: root.board.tint;
-        border-width: root.board.active ? 2px : 0px;
+        border-width: root.board.active || root.tag-over ? 2px : 0px;
         border-color: Theme.accent;
         clip: true;
 
@@ -97,9 +113,40 @@ component BoardButton inherits Rectangle {
             }
         }
         area := TouchArea {
-            mouse-cursor: pointer;
+            property <length> start-y;
+            property <bool> dragging;
+            property <bool> swallow;
+            mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+            pointer-event(ev) => {
+                if ev.button == PointerEventButton.left {
+                    if ev.kind == PointerEventKind.down {
+                        self.start-y = self.mouse-y;
+                        self.dragging = false;
+                        self.swallow = false;
+                    } else if ev.kind == PointerEventKind.up {
+                        if self.dragging {
+                            self.swallow = true;
+                            root.drag-end();
+                        }
+                        self.dragging = false;
+                    }
+                }
+            }
+            moved => {
+                if self.pressed {
+                    if !self.dragging && abs(self.mouse-y - self.start-y) > 8px {
+                        self.dragging = true;
+                    }
+                    if self.dragging {
+                        root.drag-delta(self.mouse-y - self.start-y);
+                    }
+                }
+            }
             clicked => {
-                Actions.select-board(root.board.id);
+                if !self.swallow {
+                    Actions.select-board(root.board.id);
+                }
+                self.swallow = false;
             }
         }
     }
@@ -108,6 +155,10 @@ component BoardButton inherits Rectangle {
 export component BoardRail inherits Rectangle {
     width: Theme.rail-w;
     background: Theme.bg;
+
+    // a board being dragged inside the rail: where it started and where it would land
+    property <int> drag-from: -1;
+    property <int> drag-to: -1;
 
     // the rail reads as its own column: a hairline on its right edge
     Rectangle {
@@ -138,6 +189,20 @@ export component BoardRail inherits Rectangle {
                     board: board;
                     first: i == 0;
                     last: i == Store.boards.length - 1;
+                    lifted: root.drag-from == i && root.drag-to != i;
+                    tag-over: Store.drag-over-board == i && !board.active;
+                    mark: root.drag-from < 0 || root.drag-from == i || root.drag-to != i ? 0 : root.drag-to < root.drag-from ? 1 : 2;
+                    drag-delta(dy) => {
+                        root.drag-from = i;
+                        root.drag-to = clamp(i + Math.round(dy / 60px), 0, Store.boards.length - 1);
+                    }
+                    drag-end => {
+                        if root.drag-to >= 0 && root.drag-to != i {
+                            Actions.move-board(board.id, root.drag-to - i);
+                        }
+                        root.drag-from = -1;
+                        root.drag-to = -1;
+                    }
                 }
             }
         }
@@ -172,10 +237,21 @@ component TagRow inherits Rectangle {
     in property <TagItem> tag;
     in property <bool> first;
     in property <bool> last;
+    in property <int> mark: 0;
+    in property <bool> lifted: false;
+    callback drag-delta(length, length, length);
+    callback drag-end;
 
     height: 40px;
+    opacity: root.lifted ? 0.5 : 1;
     border-radius: Theme.radius-sm;
     background: root.tag.active ? Theme.accent-soft : area.has-hover ? Theme.surface : transparent;
+
+    if root.mark != 0: Rectangle {
+        y: root.mark == 1 ? 0px : parent.height - self.height;
+        height: 2px;
+        background: Theme.accent;
+    }
 
     HorizontalLayout {
         padding-left: 12px;
@@ -255,9 +331,41 @@ component TagRow inherits Rectangle {
             }
         }
         area := TouchArea {
-            mouse-cursor: pointer;
+            property <length> start-y;
+            property <bool> dragging;
+            property <bool> swallow;
+            mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+            pointer-event(ev) => {
+                if ev.button == PointerEventButton.left {
+                    if ev.kind == PointerEventKind.down {
+                        self.start-y = self.mouse-y;
+                        self.dragging = false;
+                        self.swallow = false;
+                    } else if ev.kind == PointerEventKind.up {
+                        if self.dragging {
+                            self.swallow = true;
+                            root.drag-end();
+                        }
+                        self.dragging = false;
+                    }
+                }
+            }
+            moved => {
+                if self.pressed && root.tag.kind == 2 {
+                    if !self.dragging && (abs(self.mouse-y - self.start-y) > 8px || self.mouse-x < 0px) {
+                        self.dragging = true;
+                    }
+                    if self.dragging {
+                        // the window position of the pointer, to find the board rail under it
+                        root.drag-delta(self.mouse-y - self.start-y, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                    }
+                }
+            }
             clicked => {
-                Actions.select-tag(root.tag.kind, root.tag.name);
+                if !self.swallow {
+                    Actions.select-tag(root.tag.kind, root.tag.name);
+                }
+                self.swallow = false;
             }
         }
     }
@@ -266,6 +374,10 @@ component TagRow inherits Rectangle {
 export component TagRail inherits Rectangle {
     width: Theme.tags-w;
     background: Theme.bg;
+
+    // a tag being dragged: where it started and where it would land in the rail
+    property <int> drag-from: -1;
+    property <int> drag-to: -1;
 
     Rectangle {
         x: parent.width - 1px;
@@ -304,6 +416,29 @@ export component TagRail inherits Rectangle {
                     tag: tag;
                     first: i <= 1 || Store.tags[i - 1].kind != 2;
                     last: i == Store.tags.length - 1;
+                    lifted: root.drag-from == i && root.drag-to != i;
+                    mark: root.drag-from < 0 || root.drag-from == i || root.drag-to != i ? 0 : root.drag-to < root.drag-from ? 1 : 2;
+                    drag-delta(dy, window-x, window-y) => {
+                        root.drag-from = i;
+                        if window-x < Theme.rail-w {
+                            // over the board rail: the tag will move to that board
+                            root.drag-to = -1;
+                            Store.drag-over-board = Math.floor((window-y - 68px) / 60px);
+                        } else {
+                            Store.drag-over-board = -1;
+                            root.drag-to = clamp(i + Math.round(dy / 44px), 2, Store.tags.length - 1);
+                        }
+                    }
+                    drag-end => {
+                        if Store.drag-over-board >= 0 && Store.drag-over-board < Store.boards.length && !Store.boards[Store.drag-over-board].active {
+                            Actions.move-tag(tag.name, Store.boards[Store.drag-over-board].id);
+                        } else if root.drag-to >= 0 && root.drag-to != i {
+                            Actions.move-tag-order(tag.name, root.drag-to - i);
+                        }
+                        Store.drag-over-board = -1;
+                        root.drag-from = -1;
+                        root.drag-to = -1;
+                    }
                 }
             }
         }
