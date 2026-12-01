@@ -56,6 +56,35 @@ fn save_geometry(ui: &MainWindow, ctx: &Ctx) {
     ctx.state().persist();
 }
 
+/// Files and folders dropped from the file manager onto the window are imported into the open
+/// board. winit reports one event per file, so they are gathered for a moment and imported
+/// together.
+fn accept_dropped_files(ui: &MainWindow) {
+    use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    let pending: Rc<RefCell<Vec<PathBuf>>> = Rc::default();
+    let timer = Rc::new(slint::Timer::default());
+    ui.window().on_winit_window_event(move |_, event| {
+        if let WindowEvent::DroppedFile(path) = event {
+            pending.borrow_mut().push(path.clone());
+            let pending = pending.clone();
+            timer.start(
+                slint::TimerMode::SingleShot,
+                Duration::from_millis(150),
+                move || {
+                    let paths = std::mem::take(&mut *pending.borrow_mut());
+                    session::with_session(move |s| s.import_dropped(paths));
+                },
+            );
+        }
+        EventResult::Propagate
+    });
+}
+
 pub fn run() -> Result<(), slint::PlatformError> {
     crate::init_logging();
     if !crate::single_instance::acquire() {
@@ -117,6 +146,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
 
     ui.show()?;
+    accept_dropped_files(&ui);
     slint::run_event_loop_until_quit()?;
     ctx.state().persist();
     Ok(())

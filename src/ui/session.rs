@@ -1115,6 +1115,33 @@ impl Session {
         );
     }
 
+    /// Imports what was dropped on the window into the open board: folders are scanned, files
+    /// are added, anything that is not audio is skipped.
+    pub fn import_dropped(&self, dropped: Vec<std::path::PathBuf>) {
+        let Some(id) = self.st.borrow().board else {
+            self.toast("Create a soundboard first, then drop the files on it.");
+            return;
+        };
+        let ctx = self.ctx.clone();
+        self.background(
+            move || {
+                let (folders, files): (Vec<_>, Vec<_>) =
+                    dropped.into_iter().partition(|p| p.is_dir());
+                for folder in &folders {
+                    boards::import_folder(&ctx, id, folder);
+                }
+                if !files.is_empty() {
+                    let files: Vec<String> = files
+                        .iter()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .collect();
+                    boards::import_files(&ctx, id, &files);
+                }
+            },
+            |s, _| s.refresh_all(),
+        );
+    }
+
     fn refresh_folders(&self) {
         let Some(id) = self.st.borrow().board else {
             return;

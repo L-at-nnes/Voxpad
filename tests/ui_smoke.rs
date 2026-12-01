@@ -342,3 +342,16 @@ fn dragging_a_tag_over_a_board_targets_that_board_and_clears_on_release() {
     // (the demo files do not exist, so nothing moves on disk, but the tag must not crash anything)
     assert_eq!(store.get_board_name(), "Stream");
 }
+
+#[test]
+fn dropping_files_without_a_board_explains_what_to_do() {
+    let h = harness("drop_no_board");
+    let store = h.ui.global::<Store>();
+    // delete every board through the UI action, then drop something
+    for id in 0..4 {
+        h.ui.global::<Actions>().invoke_delete_board(id);
+    }
+    h._session
+        .import_dropped(vec![std::path::PathBuf::from("song.mp3")]);
+    assert!(store.get_toast().contains("Create a soundboard"));
+}
