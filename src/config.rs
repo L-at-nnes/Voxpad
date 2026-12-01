@@ -112,6 +112,21 @@ pub fn load() -> Config {
     }
 }
 
+/// What `load` had to do to read the config, for the UI to tell the user once.
+static RECOVERY_NOTICE: Mutex<Option<String>> = Mutex::new(None);
+
+fn set_notice(message: String) {
+    *RECOVERY_NOTICE.lock().unwrap_or_else(|e| e.into_inner()) = Some(message);
+}
+
+/// The message about a config that could not be fully read, if any. Returned once.
+pub fn take_recovery_notice() -> Option<String> {
+    RECOVERY_NOTICE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+}
+
 fn move_aside(path: &Path) {
     let epoch_nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -119,8 +134,12 @@ fn move_aside(path: &Path) {
         .unwrap_or(0);
     if let Some(parent) = path.parent() {
         let dest = parent.join(format!("config_old_{epoch_nanos}.json"));
-        if let Err(e) = fs::rename(path, &dest) {
-            log::warn!("Failed to move aside corrupt config: {e}");
+        match fs::rename(path, &dest) {
+            Ok(()) => set_notice(format!(
+                "Your settings file could not be read. It was kept as {} and Voxpad started fresh.",
+                dest.file_name().unwrap_or_default().to_string_lossy()
+            )),
+            Err(e) => log::warn!("Failed to move aside corrupt config: {e}"),
         }
     }
 }
@@ -135,8 +154,12 @@ fn backup_copy(path: &Path) {
         .unwrap_or(0);
     if let Some(parent) = path.parent() {
         let dest = parent.join(format!("config_old_{epoch_nanos}.json"));
-        if let Err(e) = fs::copy(path, &dest) {
-            log::warn!("Failed to back up config before partial recovery: {e}");
+        match fs::copy(path, &dest) {
+            Ok(_) => set_notice(format!(
+                "Part of your library could not be read. The original was saved as {}.",
+                dest.file_name().unwrap_or_default().to_string_lossy()
+            )),
+            Err(e) => log::warn!("Failed to back up config before partial recovery: {e}"),
         }
     }
 }
@@ -203,6 +226,28 @@ mod tests {
             serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved["data"]["posX"], 321);
         assert!(!path.with_extension("json.tmp").exists());
+        std::env::remove_var("VOXPAD_DATA_DIR");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_unreadable_config_is_kept_aside_and_announced() {
+        let _env = ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("voxpad_cfg_bad_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("VOXPAD_DATA_DIR", &dir);
+        fs::write(dir.join("config.json"), "{ not json").unwrap();
+        let config = load();
+        assert!(config.data.tabs.is_empty());
+        let notice = take_recovery_notice().expect("the user must be told");
+        assert!(notice.contains("config_old_"), "{notice}");
+        assert!(take_recovery_notice().is_none(), "the notice is shown once");
+        let kept = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("config_old_"));
+        assert!(kept);
         std::env::remove_var("VOXPAD_DATA_DIR");
         let _ = fs::remove_dir_all(&dir);
     }

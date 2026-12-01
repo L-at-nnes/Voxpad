@@ -55,8 +55,8 @@ export component MainWindow inherits Window {
     icon: @image-url("../assets/icon.png");
     preferred-width: 1600px;
     preferred-height: 900px;
-    min-width: 900px;
-    min-height: 600px;
+    min-width: 1100px;
+    min-height: 640px;
     background: Theme.bg;
     default-font-family: "Segoe UI";
     default-font-size: Theme.font-size;
@@ -111,17 +111,20 @@ export component MainWindow inherits Window {
     }
 
     if Store.toast != "": Rectangle {
-        y: root.height - 80px;
+        width: min(toast-text.preferred-width + 40px, root.width - 48px);
+        height: toast-text.preferred-height + 24px;
         x: (root.width - self.width) / 2;
-        width: toast-text.preferred-width + 40px;
-        height: 40px;
-        border-radius: 20px;
+        y: root.height - 56px - self.height;
+        border-radius: Theme.radius;
         background: Theme.surface-3;
         border-width: 1px;
         border-color: Theme.border;
         toast-text := Text {
+            x: 20px;
+            width: parent.width - 40px;
             text: Store.toast;
             color: Theme.text;
+            wrap: word-wrap;
             horizontal-alignment: center;
             vertical-alignment: center;
         }

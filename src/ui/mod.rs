@@ -102,6 +102,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     restore_geometry(&ui, &ctx);
     let session = session::Session::new(ctx.clone(), &ui);
     session.refresh_outputs();
+    if let Some(message) = crate::config::take_recovery_notice() {
+        session.notice(&message);
+    }
 
     let tray = AppTray::new()?;
     tray.set_shown(ctx.state().settings_lock().minimize_to_tray);

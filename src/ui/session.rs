@@ -283,12 +283,21 @@ impl Session {
     }
 
     fn toast(&self, message: &str) {
+        self.toast_for(message, 4);
+    }
+
+    /// A longer toast for things the user has to read, like a recovered config.
+    pub fn notice(&self, message: &str) {
+        self.toast_for(message, 12);
+    }
+
+    fn toast_for(&self, message: &str, seconds: u64) {
         let Some(ui) = self.ui() else { return };
         ui.global::<Store>().set_toast(message.into());
         let weak = self.win.clone();
         self.toast_timer.start(
             slint::TimerMode::SingleShot,
-            Duration::from_secs(4),
+            Duration::from_secs(seconds),
             move || {
                 if let Some(ui) = weak.upgrade() {
                     ui.global::<Store>().set_toast("".into());
