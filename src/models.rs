@@ -27,18 +27,7 @@ pub enum Theme {
     Light = 2,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
-#[repr(u8)]
-#[derive(Default)]
-pub enum ViewMode {
-    #[default]
-    List = 0,
-    Grid = 1,
-    EmulatedLaunchpad = 2,
-}
-
-/// How a soundboard's sounds are displayed — per-tab, independent of the old unused global
-/// `Settings.viewMode` (list/grid/emulated-launchpad) above.
+/// How a soundboard's sounds are displayed, chosen per board.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
 #[repr(u8)]
 #[derive(Default)]
@@ -47,16 +36,6 @@ pub enum TabViewMode {
     Cards = 0,
     List = 1,
     Album = 2,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize_repr, Deserialize_repr)]
-#[repr(u8)]
-#[derive(Default)]
-pub enum BackendType {
-    None = 0,
-    PipeWire = 1,
-    #[default]
-    PulseAudio = 2,
 }
 
 /// Error codes surfaced to the frontend via the `error` event (mirrors `Enums::ErrorCode`).
@@ -182,8 +161,6 @@ pub struct Tab {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
-    pub audio_backend: BackendType,
-    pub view_mode: ViewMode,
     pub theme: Theme,
     pub language: Option<String>,
 
@@ -201,7 +178,6 @@ pub struct Settings {
     pub normalize: bool,
     pub normalize_strength: i32,
 
-    pub allow_multiple_outputs: bool,
     pub use_as_default_device: bool,
     pub mute_during_playback: bool,
     pub allow_overlapping: bool,
@@ -219,8 +195,6 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
-            audio_backend: BackendType::default(),
-            view_mode: ViewMode::default(),
             theme: Theme::default(),
             language: None,
             push_to_talk_keys: Vec::new(),
@@ -233,7 +207,6 @@ impl Default for Settings {
             default_loop: false,
             normalize: false,
             normalize_strength: 50,
-            allow_multiple_outputs: false,
             use_as_default_device: false,
             mute_during_playback: false,
             allow_overlapping: true,
