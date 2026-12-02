@@ -7,6 +7,7 @@ export struct BoardItem {
     thumb: image,
     has-thumb: bool,
     tint: color,
+    tint2: color,
     active: bool,
     playing: bool,
     count: int,
@@ -27,6 +28,7 @@ export struct SoundItem {
     duration: string,
     hotkey: string,
     tint: color,
+    tint2: color,
     selected: bool,
     playing: bool,
     paused: bool,
@@ -40,6 +42,7 @@ export struct AlbumItem {
     name: string,
     tracks: string,
     tint: color,
+    tint2: color,
 }
 
 export struct OutputItem {
@@ -60,6 +63,16 @@ export struct PlaybackInfo {
     can-previous: bool,
     can-next: bool,
     tint: color,
+    tint2: color,
+    // the bottom bar is for long sounds (1 min or more), unknown lengths and shuffle; shorter
+    // sounds use the compact card in the inspector
+    show-bar: bool,
+    // how long the sound is, e.g. "0:02"
+    total: string,
+    // the file's tags, shown on the right of the bar; "—" when missing
+    artist: string,
+    album: string,
+    extra: string,
 }
 
 export global Store {
@@ -70,7 +83,9 @@ export global Store {
     in property <string> board-count;
     in property <image> cover;
     in property <bool> has-cover;
+    // with a cover: the colours of its left and right edges; without: the board's own gradient
     in property <color> cover-tint;
+    in property <color> cover-tint2;
     in property <[TagItem]> tags;
     // index of the board a tag is being dragged over, -1 when none
     in-out property <int> drag-over-board: -1;
@@ -96,6 +111,7 @@ export global Store {
     in property <string> sel-duration;
     in property <string> sel-hotkey;
     in property <color> sel-tint;
+    in property <color> sel-tint2;
     in property <int> sel-volume;
     in property <bool> sel-volume-custom;
     in property <bool> sel-loop;

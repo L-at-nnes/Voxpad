@@ -2,7 +2,9 @@
 //! bookkeeping, and every action the views can trigger. It turns the library into the models
 //! the `.slint` files render and pushes them into the `Store` global.
 
-use super::convert::{board_tint, format_duration, initials, sound_count, sound_tint, track_count};
+use super::convert::{
+    board_colors, edge_colors, format_duration, initials, sound_colors, sound_count, track_count,
+};
 use super::{
     Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, SoundItem, SoundRow,
     Store, TagItem,
@@ -28,6 +30,29 @@ enum Capture {
     Stop,
 }
 
+/// From this length a sound gets the transport bar; shorter ones only show the compact card in the
+/// inspector (unless shuffle is on, which needs previous/next).
+const LONG_SOUND_MS: u64 = 60_000;
+
+fn tag_or_dash(value: Option<&str>) -> &str {
+    value.filter(|v| !v.is_empty()).unwrap_or("—")
+}
+
+/// "2019 · #3 · Disc 1", whatever the file's tags give.
+fn sound_extra(sound: &Sound) -> String {
+    let mut parts = Vec::new();
+    if let Some(year) = sound.year.as_deref().filter(|v| !v.is_empty()) {
+        parts.push(year.to_string());
+    }
+    if let Some(track) = sound.track_number.as_deref().filter(|v| !v.is_empty()) {
+        parts.push(format!("#{track}"));
+    }
+    if let Some(disc) = sound.disc_number.as_deref().filter(|v| !v.is_empty()) {
+        parts.push(format!("Disc {disc}"));
+    }
+    parts.join(" · ")
+}
+
 struct State {
     /// Id of the open board (not its index: ids survive reordering).
     board: Option<u32>,
@@ -41,6 +66,8 @@ struct State {
     vb_ready: bool,
     vb_installing: bool,
     images: HashMap<String, slint::Image>,
+    /// The colours of the left and right edges of each decoded cover, for the banner's fill.
+    edges: HashMap<String, (slint::Color, slint::Color)>,
 }
 
 pub struct Session {
@@ -151,6 +178,7 @@ impl Session {
                 vb_ready: false,
                 vb_installing: false,
                 images: HashMap::new(),
+                edges: HashMap::new(),
             }),
             player: RefCell::new(Player::default()),
             toast_timer: slint::Timer::default(),
@@ -263,10 +291,12 @@ impl Session {
             decoded.height(),
         );
         let img = slint::Image::from_rgba8(buffer);
-        self.st
-            .borrow_mut()
-            .images
-            .insert(path.to_string(), img.clone());
+        let mut st = self.st.borrow_mut();
+        st.edges.insert(
+            path.to_string(),
+            edge_colors(decoded.as_raw(), decoded.width(), decoded.height()),
+        );
+        st.images.insert(path.to_string(), img.clone());
         Some(img)
     }
 
@@ -276,10 +306,9 @@ impl Session {
             .iter()
             .flat_map(|t| [t.cover.as_str(), t.cover_thumb.as_str()])
             .collect();
-        self.st
-            .borrow_mut()
-            .images
-            .retain(|path, _| live.contains(&path.as_str()));
+        let mut st = self.st.borrow_mut();
+        st.images.retain(|path, _| live.contains(&path.as_str()));
+        st.edges.retain(|path, _| live.contains(&path.as_str()));
     }
 
     fn toast(&self, message: &str) {
@@ -347,7 +376,8 @@ impl Session {
                     initials: initials(&t.name).into(),
                     has_thumb: thumb.is_some(),
                     thumb: thumb.unwrap_or_default(),
-                    tint: board_tint(&t.name),
+                    tint: board_colors(&t.name).0,
+                    tint2: board_colors(&t.name).1,
                     active: Some(t.id) == active,
                     playing: self
                         .player
@@ -419,8 +449,16 @@ impl Session {
         store.set_board_name(tab.name.clone().into());
         store.set_board_count(sound_count(tab.sounds.len()).into());
         store.set_has_cover(cover.is_some());
+        let (tint, tint2) = self
+            .st
+            .borrow()
+            .edges
+            .get(&tab.cover)
+            .copied()
+            .unwrap_or_else(|| board_colors(&tab.name));
         store.set_cover(cover.unwrap_or_default());
-        store.set_cover_tint(board_tint(&tab.name));
+        store.set_cover_tint(tint);
+        store.set_cover_tint2(tint2);
 
         // views
         let view_mode = tab.view_mode.unwrap_or_default();
@@ -453,7 +491,8 @@ impl Session {
                 .unwrap_or_default()
                 .into(),
             hotkey: crate::hotkeys::get_key_sequence(&s.hotkeys).into(),
-            tint: sound_tint(&s.name),
+            tint: sound_colors(&s.name).0,
+            tint2: sound_colors(&s.name).1,
             selected: Some(s.id) == selected,
             playing: playing.as_ref().is_some_and(|p| p.sound.id == s.id),
             paused: playing
@@ -484,7 +523,8 @@ impl Session {
                 .map(|(name, v)| AlbumItem {
                     name: name.clone().into(),
                     tracks: track_count(v.len()).into(),
-                    tint: sound_tint(name),
+                    tint: sound_colors(name).0,
+                    tint2: sound_colors(name).1,
                 })
                 .collect(),
         ));
@@ -541,7 +581,8 @@ impl Session {
                     .into(),
             );
             store.set_sel_hotkey(crate::hotkeys::get_key_sequence(&s.hotkeys).into());
-            store.set_sel_tint(sound_tint(&s.name));
+            store.set_sel_tint(sound_colors(&s.name).0);
+            store.set_sel_tint2(sound_colors(&s.name).1);
             store.set_sel_volume(s.local_volume.unwrap_or(settings.local_volume));
             store.set_sel_volume_custom(s.local_volume.is_some());
             store.set_sel_loop(s.repeat.unwrap_or(settings.default_loop));
@@ -671,7 +712,13 @@ impl Session {
                 progress: (p.read_in_ms as f32 / len as f32).clamp(0.0, 1.0),
                 can_previous: player.can_skip_previous(b),
                 can_next: player.can_skip_next(b, pool_len),
-                tint: sound_tint(&p.sound.name),
+                tint: sound_colors(&p.sound.name).0,
+                tint2: sound_colors(&p.sound.name).1,
+                show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0 || play.shuffle,
+                total: format_duration(p.length_in_ms).into(),
+                artist: tag_or_dash(p.sound.artist.as_deref()).into(),
+                album: tag_or_dash(p.sound.album.as_deref()).into(),
+                extra: sound_extra(&p.sound).into(),
             })
         });
         store.set_playback(info.unwrap_or(PlaybackInfo {
@@ -684,6 +731,12 @@ impl Session {
             can_previous: false,
             can_next: false,
             tint: Default::default(),
+            tint2: Default::default(),
+            show_bar: false,
+            total: SharedString::new(),
+            artist: SharedString::new(),
+            album: SharedString::new(),
+            extra: SharedString::new(),
         }));
     }
 
