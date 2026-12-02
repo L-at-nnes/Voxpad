@@ -299,8 +299,8 @@ component TagRow inherits Rectangle {
         Text {
             text: root.tag.kind == 0 ? "All" : root.tag.kind == 1 ? "No tag" : root.tag.name;
             color: root.tag.active ? Theme.accent : area.has-hover ? Theme.text : Theme.text-dim;
-            font-size: 18px;
-            font-weight: 600;
+            font-size: 16px;
+            font-weight: 500;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -308,8 +308,7 @@ component TagRow inherits Rectangle {
             text: root.tag.count;
             color: root.tag.active ? Theme.accent : Theme.text-dim;
             opacity: 0.75;
-            font-size: 14px;
-            font-weight: 600;
+            font-size: 13px;
             vertical-alignment: center;
             horizontal-alignment: right;
             horizontal-stretch: 0;

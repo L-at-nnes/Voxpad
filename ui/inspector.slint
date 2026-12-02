@@ -186,7 +186,7 @@ component SoundDetails inherits VerticalLayout {
             text: Store.sel-name;
             color: Theme.text;
             font-size: 18px;
-            font-weight: 800;
+            font-weight: 700;
             overflow: elide;
             vertical-alignment: center;
         }
@@ -245,7 +245,8 @@ component SoundDetails inherits VerticalLayout {
             Text {
                 text: Store.capturing-hotkey ? "Press keys…" : Store.sel-hotkey != "" ? Store.sel-hotkey : "Add keybind";
                 color: Store.sel-hotkey != "" || Store.capturing-hotkey ? Theme.accent : Theme.text-dim;
-                font-weight: 600;
+                font-size: 13px;
+                font-weight: 500;
                 vertical-alignment: center;
             }
             if Store.sel-hotkey != "" || Store.capturing-hotkey: IconButton {
@@ -542,7 +543,7 @@ component GeneralPanel inherits VerticalLayout {
                     text: "QUEUE" + (Store.queue.length > 0 ? " (" + Store.queue.length + ")" : "");
                     color: Theme.text-dim;
                     font-size: 11px;
-                    font-weight: 700;
+                    font-weight: 600;
                     letter-spacing: 1px;
                     vertical-alignment: center;
                 }
@@ -605,7 +606,7 @@ component GeneralPanel inherits VerticalLayout {
                             Text {
                                 text: item.name;
                                 color: Theme.text;
-                                font-size: 13px;
+                                font-size: 12px;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
