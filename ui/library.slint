@@ -218,7 +218,7 @@ export component Banner inherits Rectangle {
                 text: Store.board-count;
                 color: #ffffffd9;
                 font-size: 12px;
-                font-weight: 600;
+                font-weight: 700;
             }
             Text {
                 text: Store.board-name;
@@ -291,7 +291,7 @@ component HotkeyChip inherits Rectangle {
             text: root.text != "" ? root.text : "Add keybind";
             color: root.text != "" ? Theme.accent : Theme.text-dim;
             font-size: 11px;
-            font-weight: 500;
+            font-weight: 600;
             vertical-alignment: center;
         }
     }
@@ -356,7 +356,7 @@ component SoundTile inherits Rectangle {
             text: root.s.name;
             color: root.s.playing ? Theme.accent : Theme.text;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
             horizontal-alignment: center;
             overflow: elide;
             height: 18px;
@@ -452,9 +452,9 @@ component SoundRowItem inherits Rectangle {
         }
         Text {
             text: root.s.name;
-            color: root.s.playing ? Theme.accent : Theme.text;
+            color: Theme.text;
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
@@ -513,7 +513,7 @@ component SoundList inherits VerticalLayout {
             text: "NAME";
             color: Theme.text-dim;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             vertical-alignment: center;
             horizontal-stretch: 1;
             min-width: 0px;
@@ -522,7 +522,7 @@ component SoundList inherits VerticalLayout {
             text: "ALBUM";
             color: Theme.text-dim;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             vertical-alignment: center;
             horizontal-alignment: left;
             width: 260px;
@@ -531,7 +531,7 @@ component SoundList inherits VerticalLayout {
             text: "DURATION";
             color: Theme.text-dim;
             font-size: 11px;
-            font-weight: 600;
+            font-weight: 700;
             vertical-alignment: center;
             horizontal-alignment: right;
             width: 84px;
