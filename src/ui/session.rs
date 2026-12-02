@@ -70,6 +70,9 @@ struct State {
     edges: HashMap<String, (slint::Color, slint::Color)>,
     /// The album a board's shuffle was started inside of, so it only picks from that album.
     shuffle_album: HashMap<u32, String>,
+    /// The board whose playback bar is on screen, and whether the user just stopped it.
+    bar_board: Option<u32>,
+    release_bar: bool,
 }
 
 pub struct Session {
@@ -182,6 +185,8 @@ impl Session {
                 images: HashMap::new(),
                 edges: HashMap::new(),
                 shuffle_album: HashMap::new(),
+                bar_board: None,
+                release_bar: false,
             }),
             player: RefCell::new(Player::default()),
             toast_timer: slint::Timer::default(),
@@ -581,6 +586,7 @@ impl Session {
         } else {
             Vec::new()
         };
+        let album_len = list.len();
         store.set_rows(model(rows));
         store.set_list(model(list));
 
@@ -657,7 +663,11 @@ impl Session {
         store.set_play_all_active(
             board_play.is_some_and(|b| b.play_all && (!b.queue.is_empty() || b.playing.is_some())),
         );
-        store.set_play_all_count(in_filter.len() as i32);
+        store.set_play_all_count(if open_album.is_some() {
+            album_len
+        } else {
+            in_filter.len()
+        } as i32);
         let queued: Vec<&Sound> = board_play
             .map(|b| {
                 b.queue
@@ -766,13 +776,34 @@ impl Session {
                 can_next: player.can_skip_next(b, pool_len),
                 tint: sound_colors(&p.sound.name).0,
                 tint2: sound_colors(&p.sound.name).1,
-                show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0,
+                show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0 || play.shuffle,
                 total: format_duration(p.length_in_ms).into(),
                 artist: tag_or_dash(p.sound.artist.as_deref()).into(),
                 album: tag_or_dash(p.sound.album.as_deref()).into(),
                 extra: sound_extra(&p.sound).into(),
             })
         });
+        // between two sounds of a shuffle, an album or a queue the bar stays and only updates
+        let release = self
+            .st
+            .try_borrow_mut()
+            .map(|mut st| std::mem::take(&mut st.release_bar))
+            .unwrap_or(false);
+        if info.is_none() && !release {
+            let pending = board.is_some_and(|b| {
+                self.player
+                    .borrow()
+                    .get(b)
+                    .is_some_and(|p| p.shuffle || p.play_all || !p.queue.is_empty())
+            });
+            let held = store.get_playback();
+            if pending && held.active && held.show_bar && self.st.borrow().bar_board == board {
+                return;
+            }
+        }
+        if let Ok(mut st) = self.st.try_borrow_mut() {
+            st.bar_board = if info.is_some() { board } else { None };
+        }
         store.set_playback(info.unwrap_or(PlaybackInfo {
             active: false,
             name: SharedString::new(),
@@ -819,6 +850,9 @@ impl Session {
     }
 
     fn stop_board_sound(&self, board: u32) {
+        if let Ok(mut st) = self.st.try_borrow_mut() {
+            st.release_bar = true;
+        }
         let playing = self
             .player
             .borrow()

@@ -410,3 +410,17 @@ fn escape_cancels_a_hotkey_capture() {
         .dispatch_event(WindowEvent::KeyReleased { text: esc });
     assert!(!store.get_capturing_hotkey());
 }
+
+#[test]
+fn play_all_inside_an_album_queues_only_that_album() {
+    let h = harness("album_play_all");
+    let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
+    actions.invoke_set_view_mode(2);
+    actions.invoke_open_album("Classics".into());
+    let album = store.get_list().row_count();
+    assert!(album > 0 && album < 12);
+    actions.invoke_play_all();
+    // the first one starts, the others wait in the queue
+    assert_eq!(store.get_queue().row_count(), album - 1);
+    assert_eq!(store.get_play_all_count() as usize, album);
+}

@@ -719,6 +719,12 @@ component EmptyState inherits VerticalLayout {
 
 // The area under the banner: whichever view the board is set to, or an empty state.
 export component SoundArea inherits Rectangle {
+    // a click on the empty space puts the inspector back to the general panel
+    TouchArea {
+        clicked => {
+            Actions.select-sound(-1);
+        }
+    }
     if Store.empty-kind == 1: EmptyState {
         title: "This soundboard is empty";
         body: "Import a folder or pick individual audio files to fill it.";
