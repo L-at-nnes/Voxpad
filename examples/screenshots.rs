@@ -80,6 +80,8 @@ fn main() {
     actions.invoke_select_tag(0, "".into());
     let mut long = playing(&sounds[1], 125_000, 3);
     long.length_in_ms = 225_000;
+    long.sound.name =
+        "3éme étape - Le Retour du Grand Duc v2 - une version très très longue du titre".into();
     session.on_event(Event::SoundPlayed(long));
     shot("playbar.png");
 
