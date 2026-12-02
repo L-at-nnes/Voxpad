@@ -1,23 +1,34 @@
-// Design tokens: ink surfaces and a single magenta accent. Flat fills, no gradients or glows.
+// Design tokens: ink surfaces and a single magenta accent.
 export global Theme {
-    out property <color> bg: oklch(0.16, 0.02, 290);
-    out property <color> surface: oklch(0.2, 0.02, 290);
-    out property <color> surface-2: oklch(0.24, 0.02, 290);
+    out property <color> bg: oklch(0.16, 0.022, 290);
+    out property <color> surface: oklch(0.2, 0.022, 290);
+    out property <color> surface-2: oklch(0.24, 0.022, 290);
     out property <color> surface-3: oklch(0.29, 0.02, 290);
     out property <color> border: oklch(0.32, 0.018, 290);
     out property <color> text: oklch(0.95, 0.008, 290);
     out property <color> text-dim: oklch(0.68, 0.015, 290);
-    out property <color> accent: oklch(0.7, 0.17, 320);
-    out property <color> accent-soft: oklch(0.7, 0.17, 320).with-alpha(0.16);
-    out property <color> accent-press: oklch(0.62, 0.17, 320);
-    out property <color> danger: oklch(0.65, 0.17, 25);
+    out property <color> accent: oklch(0.7, 0.19, 320);
+    out property <color> accent-soft: oklch(0.7, 0.19, 320).with-alpha(0.16);
+    out property <color> accent-press: oklch(0.62, 0.19, 320);
+    out property <color> danger: oklch(0.62, 0.17, 25);
+    // text drawn over a coloured tile or the accent
+    out property <color> on-accent: oklch(0.16, 0.02, 320);
 
-    out property <length> radius: 10px;
-    out property <length> radius-sm: 7px;
+    out property <length> radius: 12px;
+    out property <length> radius-sm: 8px;
+    out property <length> radius-lg: 18px;
 
     out property <length> rail-w: 76px;
     out property <length> tags-w: 230px;
     out property <length> inspector-w: 320px;
+
+    // the board rail: where its list starts and the distance from one board to the next, used to
+    // find the board under the pointer while a tag is dragged over it
+    out property <length> board-list-top: 74px;
+    out property <length> board-pitch: 68px;
+    // the tag rail rows
+    out property <length> tag-list-top: 60px;
+    out property <length> tag-pitch: 50px;
 
     out property <length> font-size: 14px;
     out property <length> font-size-sm: 12px;
