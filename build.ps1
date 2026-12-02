@@ -23,13 +23,13 @@ Write-Host "[2/2] Assembling portable folder..." -ForegroundColor Cyan
 Set-Location $root
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $out | Out-Null
-Copy-Item "$root\src-tauri\target\release\voxpad.exe" $out
+Copy-Item "$root\target\release\voxpad.exe" $out
 
 # Bundle the VB-Cable installer (for in-app auto-install), cached so re-builds stay offline-friendly.
 $vendor = Join-Path $out "vendor"
 New-Item -ItemType Directory -Path $vendor | Out-Null
 $installer = Join-Path $vendor "VBCABLE_Setup_x64.exe"
-$cache = Join-Path $root "src-tauri\target\vbcable-cache"
+$cache = Join-Path $root "target\vbcable-cache"
 try {
     if (-not (Test-Path "$cache\VBCABLE_Setup_x64.exe")) {
         New-Item -ItemType Directory -Path $cache -Force | Out-Null
