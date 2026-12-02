@@ -90,14 +90,14 @@ component SwitchRow inherits HorizontalLayout {
 
 // the transport for sounds too short for the bottom bar
 component NowPlaying inherits Rectangle {
-    height: 76px;
+    height: 70px;
     border-radius: Theme.radius;
     background: Theme.surface;
     border-width: 1px;
     border-color: Theme.border;
 
     HorizontalLayout {
-        padding: 12px;
+        padding: 10px;
         spacing: 12px;
         Rectangle {
             width: 50px;
@@ -112,10 +112,11 @@ component NowPlaying inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            spacing: 6px;
+            spacing: 3px;
             Text {
                 text: Store.playback.name;
                 color: Theme.text;
+                font-size: 13px;
                 font-weight: 600;
                 overflow: elide;
             }
@@ -128,6 +129,19 @@ component NowPlaying inherits Rectangle {
                     width: parent.width * clamp(Store.playback.progress, 0, 1);
                     border-radius: 2px;
                     background: Theme.accent;
+                }
+            }
+            HorizontalLayout {
+                Text {
+                    text: Store.playback.position;
+                    color: Theme.text-dim;
+                    font-size: 10px;
+                }
+                Text {
+                    text: Store.playback.remaining;
+                    color: Theme.text-dim;
+                    font-size: 10px;
+                    horizontal-alignment: right;
                 }
             }
         }
@@ -291,22 +305,23 @@ component SoundDetails inherits VerticalLayout {
                 spacing-vertical: 6px;
                 for t in Store.sel-tags: Chip {
                     text: t;
+                    active: true;
                     removable: true;
                     removed => {
                         Actions.remove-sound-tag(Store.sel-id, t);
                     }
                 }
-            }
-        }
-        tag-input := VxInput {
-            placeholder: "Add a tag…";
-            border-radius: 17px;
-            height: 34px;
-            vertical-stretch: 0;
-            accepted(text) => {
-                if text != "" {
-                    Actions.add-sound-tag(Store.sel-id, text);
-                    self.text = "";
+                tag-input := VxInput {
+                    placeholder: "Add a tag…";
+                    border-radius: 11px;
+                    height: 22px;
+                    width: 140px;
+                    accepted(text) => {
+                        if text != "" {
+                            Actions.add-sound-tag(Store.sel-id, text);
+                            self.text = "";
+                        }
+                    }
                 }
             }
         }
@@ -461,6 +476,8 @@ component GeneralPanel inherits VerticalLayout {
         wrap: word-wrap;
     }
 
+    if Store.has-board && Store.playback.active && !Store.playback.show-bar: NowPlaying { }
+
     if Store.has-board: Rectangle {
         height: 150px;
         border-radius: Theme.radius;
@@ -528,15 +545,11 @@ export component Inspector inherits Rectangle {
 
     if Store.has-selection: VerticalLayout {
         padding: 20px;
-        spacing: 14px;
-        if Store.playback.active && !Store.playback.show-bar: NowPlaying { }
         SoundDetails { }
     }
     if !Store.has-selection: ScrollView {
         VerticalLayout {
             padding: 20px;
-            spacing: 14px;
-            if Store.playback.active && !Store.playback.show-bar: NowPlaying { }
             GeneralPanel { }
         }
     }
