@@ -88,14 +88,68 @@ component SwitchRow inherits HorizontalLayout {
     }
 }
 
+// the transport for sounds too short for the bottom bar
+component NowPlaying inherits Rectangle {
+    height: 76px;
+    border-radius: Theme.radius;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 12px;
+        Rectangle {
+            width: 50px;
+            border-radius: 10px;
+            background: @linear-gradient(150deg, Store.playback.tint, Store.playback.tint2);
+            Icon {
+                name: Store.playback.paused ? "pause" : "play";
+                size: 18px;
+                filled: true;
+                tint: #ffffffd9;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            Text {
+                text: Store.playback.name;
+                color: Theme.text;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.surface-3;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Store.playback.progress, 0, 1);
+                    border-radius: 2px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        IconButton {
+            icon: "stop";
+            icon-size: 16px;
+            y: (parent.height - self.height) / 2;
+            clicked => {
+                Actions.stop();
+            }
+        }
+    }
+}
+
 // shown while a sound is selected
 component SoundDetails inherits VerticalLayout {
     spacing: 14px;
 
     Rectangle {
         height: 150px;
-        border-radius: Theme.radius;
-        background: Store.sel-tint;
+        border-radius: Theme.radius-lg;
+        background: @linear-gradient(150deg, Store.sel-tint, Store.sel-tint2);
         Icon {
             name: "music";
             size: 44px;
@@ -246,6 +300,7 @@ component SoundDetails inherits VerticalLayout {
         }
         tag-input := VxInput {
             placeholder: "Add a tag…";
+            border-radius: 17px;
             height: 34px;
             vertical-stretch: 0;
             accepted(text) => {
@@ -473,11 +528,15 @@ export component Inspector inherits Rectangle {
 
     if Store.has-selection: VerticalLayout {
         padding: 20px;
+        spacing: 14px;
+        if Store.playback.active && !Store.playback.show-bar: NowPlaying { }
         SoundDetails { }
     }
     if !Store.has-selection: ScrollView {
         VerticalLayout {
             padding: 20px;
+            spacing: 14px;
+            if Store.playback.active && !Store.playback.show-bar: NowPlaying { }
             GeneralPanel { }
         }
     }
