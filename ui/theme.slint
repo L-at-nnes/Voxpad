@@ -30,6 +30,10 @@ export global Theme {
     out property <length> tag-list-top: 60px;
     out property <length> tag-pitch: 50px;
 
-    out property <length> font-size: 14px;
-    out property <length> font-size-sm: 12px;
+    // the user's text size (1.0 = 100%), set from the settings
+    in-out property <float> font-scale: 1.1;
+    out property <length> font-size: 14px * self.font-scale;
+    out property <length> font-size-sm: 12px * self.font-scale;
+    // room for a sound's name under its tile: two lines
+    out property <length> tile-name-h: 34px * self.font-scale;
 }

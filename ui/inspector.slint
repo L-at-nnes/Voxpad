@@ -19,7 +19,7 @@ component Field inherits VerticalLayout {
         Text {
             text: root.label;
             color: Theme.text;
-            font-size: 13px;
+            font-size: 13px * Theme.font-scale;
             font-weight: 700;
             vertical-alignment: center;
         }
@@ -115,7 +115,7 @@ component NowPlaying inherits Rectangle {
             Text {
                 text: Store.playback.name;
                 color: Theme.text;
-                font-size: 13px;
+                font-size: 13px * Theme.font-scale;
                 font-weight: 700;
                 overflow: elide;
             }
@@ -127,18 +127,18 @@ component NowPlaying inherits Rectangle {
                 Text {
                     text: Store.playback.position;
                     color: Theme.text-dim;
-                    font-size: 10px;
+                    font-size: 10px * Theme.font-scale;
                 }
                 Text {
                     text: Store.playback.total;
                     color: Theme.text-dim;
-                    font-size: 10px;
+                    font-size: 10px * Theme.font-scale;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: Store.playback.remaining;
                     color: Theme.accent;
-                    font-size: 10px;
+                    font-size: 10px * Theme.font-scale;
                     horizontal-alignment: right;
                 }
             }
@@ -185,7 +185,7 @@ component SoundDetails inherits VerticalLayout {
         Text {
             text: Store.sel-name;
             color: Theme.text;
-            font-size: 18px;
+            font-size: 18px * Theme.font-scale;
             font-weight: 700;
             overflow: elide;
             vertical-alignment: center;
@@ -193,7 +193,7 @@ component SoundDetails inherits VerticalLayout {
         Text {
             text: Store.sel-duration;
             color: Theme.text-dim;
-            font-size: 12px;
+            font-size: 12px * Theme.font-scale;
             vertical-alignment: center;
             horizontal-stretch: 0;
         }
@@ -205,7 +205,7 @@ component SoundDetails inherits VerticalLayout {
         Text {
             text: Store.playback.position;
             color: Theme.text-dim;
-            font-size: 11px;
+            font-size: 11px * Theme.font-scale;
             vertical-alignment: center;
             width: 34px;
         }
@@ -219,7 +219,7 @@ component SoundDetails inherits VerticalLayout {
         Text {
             text: Store.playback.remaining;
             color: Theme.accent;
-            font-size: 11px;
+            font-size: 11px * Theme.font-scale;
             vertical-alignment: center;
             horizontal-alignment: right;
             width: 38px;
@@ -245,7 +245,7 @@ component SoundDetails inherits VerticalLayout {
             Text {
                 text: Store.capturing-hotkey ? "Press keys…" : Store.sel-hotkey != "" ? Store.sel-hotkey : "Add keybind";
                 color: Store.sel-hotkey != "" || Store.capturing-hotkey ? Theme.accent : Theme.text-dim;
-                font-size: 13px;
+                font-size: 13px * Theme.font-scale;
                 font-weight: 600;
                 vertical-alignment: center;
             }
@@ -401,7 +401,7 @@ component GeneralPanel inherits VerticalLayout {
         Text {
             text: "Loop every sound by default. You can override this per sound.";
             color: Theme.text-dim;
-            font-size: 12px;
+            font-size: 12px * Theme.font-scale;
             wrap: word-wrap;
         }
     }
@@ -418,7 +418,7 @@ component GeneralPanel inherits VerticalLayout {
         Text {
             text: "Bring every sound to a consistent loudness so none is too loud.";
             color: Theme.text-dim;
-            font-size: 12px;
+            font-size: 12px * Theme.font-scale;
             wrap: word-wrap;
         }
     }
@@ -438,12 +438,12 @@ component GeneralPanel inherits VerticalLayout {
             Text {
                 text: "Quieter";
                 color: Theme.text-dim;
-                font-size: 11px;
+                font-size: 11px * Theme.font-scale;
             }
             Text {
                 text: "Louder";
                 color: Theme.text-dim;
-                font-size: 11px;
+                font-size: 11px * Theme.font-scale;
                 horizontal-alignment: right;
             }
         }
@@ -460,7 +460,7 @@ component GeneralPanel inherits VerticalLayout {
         Text {
             text: "Total duration: " + Store.board-duration;
             color: Theme.text-dim;
-            font-size: 12px;
+            font-size: 12px * Theme.font-scale;
             vertical-alignment: center;
         }
     }
@@ -477,7 +477,7 @@ component GeneralPanel inherits VerticalLayout {
     if Store.has-board: Text {
         text: "Plays random sounds from this board endlessly until stopped.";
         color: Theme.text-dim;
-        font-size: 12px;
+        font-size: 12px * Theme.font-scale;
         wrap: word-wrap;
     }
     if Store.has-board: VxButton {
@@ -499,7 +499,7 @@ component GeneralPanel inherits VerticalLayout {
     if Store.has-board: Text {
         text: "Plays every sound of this board once, in order. With the switch on, the order is shuffled first. Follows the selected tag. Click again to stop and clear the queue.";
         color: Theme.text-dim;
-        font-size: 12px;
+        font-size: 12px * Theme.font-scale;
         wrap: word-wrap;
     }
 
@@ -542,7 +542,7 @@ component GeneralPanel inherits VerticalLayout {
                 Text {
                     text: "QUEUE" + (Store.queue.length > 0 ? " (" + Store.queue.length + ")" : "");
                     color: Theme.text-dim;
-                    font-size: 11px;
+                    font-size: 11px * Theme.font-scale;
                     font-weight: 700;
                     letter-spacing: 1px;
                     vertical-alignment: center;
@@ -553,13 +553,13 @@ component GeneralPanel inherits VerticalLayout {
                 if Store.queue-total != "": Text {
                     text: Store.queue-total;
                     color: Theme.text-dim;
-                    font-size: 11px;
+                    font-size: 11px * Theme.font-scale;
                     vertical-alignment: center;
                 }
                 if Store.queue.length > 0: Text {
                     text: "Clear";
                     color: Theme.accent;
-                    font-size: 12px;
+                    font-size: 12px * Theme.font-scale;
                     font-weight: 700;
                     vertical-alignment: center;
                     TouchArea {
@@ -577,7 +577,7 @@ component GeneralPanel inherits VerticalLayout {
             if Store.queue.length == 0: Text {
                 text: "Queue is empty — right-click a sound to add it";
                 color: Theme.text-dim;
-                font-size: 12px;
+                font-size: 12px * Theme.font-scale;
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 wrap: word-wrap;
@@ -606,14 +606,14 @@ component GeneralPanel inherits VerticalLayout {
                             Text {
                                 text: item.name;
                                 color: Theme.text;
-                                font-size: 12px;
+                                font-size: 12px * Theme.font-scale;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
                             Text {
                                 text: item.duration;
                                 color: Theme.text-dim;
-                                font-size: 11px;
+                                font-size: 11px * Theme.font-scale;
                                 vertical-alignment: center;
                                 horizontal-alignment: right;
                                 width: 36px;

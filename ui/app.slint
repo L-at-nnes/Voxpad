@@ -9,6 +9,7 @@ import { PlaybackBar } from "playbar.slint";
 import { Dialogs } from "dialogs.slint";
 
 export { Store, Actions } from "store.slint";
+export { Theme } from "theme.slint";
 
 component Welcome inherits Rectangle {
     VerticalLayout {
@@ -23,7 +24,7 @@ component Welcome inherits Rectangle {
         Text {
             text: "No soundboard yet";
             color: Theme.text;
-            font-size: 22px;
+            font-size: 22px * Theme.font-scale;
             font-weight: 800;
             horizontal-alignment: center;
         }

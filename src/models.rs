@@ -190,6 +190,8 @@ pub struct Settings {
     pub grid_zoom: i32,
     /// "Play all" shuffles the order instead of following the board's own.
     pub play_all_shuffle: bool,
+    /// Size of every text, in percent (100 = the base sizes).
+    pub text_scale: i32,
 }
 
 impl Default for Settings {
@@ -216,6 +218,7 @@ impl Default for Settings {
             launch_on_startup: false,
             grid_zoom: 2,
             play_all_shuffle: false,
+            text_scale: 110,
         }
     }
 }

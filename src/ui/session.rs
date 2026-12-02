@@ -22,6 +22,8 @@ use std::time::Duration;
 
 /// Tile sizes: the sound grid offers this many zoom levels.
 pub const ZOOM_LEVELS: i32 = 6;
+const TEXT_SCALE_MIN: i32 = 90;
+const TEXT_SCALE_MAX: i32 = 140;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Capture {
@@ -719,6 +721,9 @@ impl Session {
         store.set_launch_on_startup(s.launch_on_startup);
         store.set_tab_hotkeys_only(s.tab_hotkeys_only);
         store.set_default_zoom(s.grid_zoom.clamp(0, ZOOM_LEVELS - 1));
+        store.set_text_scale(s.text_scale.clamp(TEXT_SCALE_MIN, TEXT_SCALE_MAX));
+        ui.global::<super::Theme>()
+            .set_font_scale(s.text_scale.clamp(TEXT_SCALE_MIN, TEXT_SCALE_MAX) as f32 / 100.0);
         store.set_stop_hotkey(crate::hotkeys::get_key_sequence(&s.stop_hotkey).into());
         store.set_settings_capture(if st.capture == Capture::Stop { 1 } else { 0 });
         store.set_capturing_hotkey(matches!(st.capture, Capture::Sound(_)));
@@ -1136,6 +1141,9 @@ impl Session {
         on!(on_set_default_zoom, |s, level| {
             s.update_settings(|x| x.grid_zoom = level.clamp(0, ZOOM_LEVELS - 1));
             s.refresh_library();
+        });
+        on!(on_set_text_scale, |s, percent| {
+            s.update_settings(|x| x.text_scale = percent.clamp(TEXT_SCALE_MIN, TEXT_SCALE_MAX));
         });
         on!(on_apply_zoom_all, |s| s.apply_zoom_all());
         on!(on_begin_stop_hotkey, |s| s.begin_capture(Capture::Stop));

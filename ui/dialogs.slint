@@ -1,13 +1,13 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
-import { VxButton, IconButton, VxSwitch, VxInput, Chip, Modal, SectionLabel } from "widgets.slint";
+import { VxButton, IconButton, VxSwitch, VxSlider, VxInput, Chip, Modal, SectionLabel } from "widgets.slint";
 import { Store, Actions } from "store.slint";
 import { ZoomDots } from "library.slint";
 import { ScrollView } from "std-widgets.slint";
 
 component Hint inherits Text {
     color: Theme.text-dim;
-    font-size: 12px;
+    font-size: 12px * Theme.font-scale;
     wrap: word-wrap;
 }
 
@@ -73,7 +73,7 @@ component PickRow inherits Rectangle {
         if root.note != "": Text {
             text: root.note;
             color: Theme.text-dim;
-            font-size: 12px;
+            font-size: 12px * Theme.font-scale;
             vertical-alignment: center;
             horizontal-stretch: 0;
         }
@@ -287,6 +287,36 @@ component SettingsDialog inherits Modal {
                         clicked => {
                             Actions.apply-zoom-all();
                         }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Text size";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "Makes every text of the app bigger or smaller.";
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    VxSlider {
+                        value: Store.text-scale;
+                        minimum: 90;
+                        maximum: 140;
+                        released(v) => {
+                            Actions.set-text-scale(v.round());
+                        }
+                    }
+                    Text {
+                        text: Store.text-scale + "%";
+                        color: Theme.text-dim;
+                        width: 44px;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
                     }
                 }
             }
