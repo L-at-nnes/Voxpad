@@ -121,6 +121,7 @@ component NowPlaying inherits Rectangle {
             }
             ProgressLine {
                 value: Store.playback.progress;
+                snap: Store.playback.restart;
             }
             HorizontalLayout {
                 Text {
@@ -212,6 +213,7 @@ component SoundDetails inherits VerticalLayout {
             ProgressLine {
                 y: (parent.height - self.height) / 2;
                 value: Store.playback.progress;
+                snap: Store.playback.restart;
             }
         }
         Text {

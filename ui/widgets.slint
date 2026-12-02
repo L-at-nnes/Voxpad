@@ -114,6 +114,8 @@ export component VxSwitch inherits Rectangle {
 // A thin progress line. The value arrives in steps, so the fill glides between them.
 export component ProgressLine inherits Rectangle {
     in property <float> value;
+    // jump instead of gliding (the bar went back to the start)
+    in property <bool> snap: false;
     in property <color> track: Theme.surface-3;
     height: 4px;
     border-radius: 2px;
@@ -124,7 +126,7 @@ export component ProgressLine inherits Rectangle {
         border-radius: 2px;
         background: Theme.accent;
         animate width {
-            duration: 120ms;
+            duration: root.snap ? 0ms : 120ms;
             easing: linear;
         }
     }
@@ -135,6 +137,7 @@ export component VxSlider inherits Rectangle {
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <bool> enabled: true;
+    in property <bool> snap: false;
     // fires while dragging
     callback changed(float);
     // fires once on release
@@ -157,7 +160,7 @@ export component VxSlider inherits Rectangle {
             border-radius: 2px;
             background: Theme.accent;
             animate width {
-                duration: area.pressed ? 0ms : 120ms;
+                duration: area.pressed || root.snap ? 0ms : 120ms;
                 easing: linear;
             }
         }
@@ -170,7 +173,7 @@ export component VxSlider inherits Rectangle {
         x: (parent.width - self.width) * root.ratio;
         y: (parent.height - self.height) / 2;
         animate x {
-            duration: area.pressed ? 0ms : 120ms;
+            duration: area.pressed || root.snap ? 0ms : 120ms;
             easing: linear;
         }
     }

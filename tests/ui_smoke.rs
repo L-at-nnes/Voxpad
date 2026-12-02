@@ -424,3 +424,27 @@ fn play_all_inside_an_album_queues_only_that_album() {
     assert_eq!(store.get_queue().row_count(), album - 1);
     assert_eq!(store.get_play_all_count() as usize, album);
 }
+
+#[test]
+fn the_inspector_goes_back_to_the_general_panel_when_the_sound_ends() {
+    use voxpad_lib::ctx::Event;
+    use voxpad_lib::models::PlayingSound;
+    let h = harness("leave_sound");
+    let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
+    let sound = demo::demo_config().data.tabs[0].sounds[0].clone();
+    let playing = PlayingSound {
+        id: 1,
+        length_in_ms: 2000,
+        read_in_ms: 500,
+        paused: false,
+        repeat: false,
+        sound,
+    };
+    actions.invoke_select_sound(1);
+    h._session.on_event(Event::SoundPlayed(playing.clone()));
+    assert!(store.get_has_selection());
+    assert!(!store.get_playback().show_bar, "short sounds have no bar");
+    h._session.on_event(Event::SoundFinished(playing));
+    assert!(!store.get_has_selection());
+    assert!(!store.get_playback().active);
+}

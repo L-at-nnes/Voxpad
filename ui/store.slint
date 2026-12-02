@@ -74,6 +74,8 @@ export struct PlaybackInfo {
     // the bottom bar is for long sounds (1 min or more), unknown lengths and shuffle; shorter
     // sounds use the compact card in the inspector
     show-bar: bool,
+    // the bar went back to the start since the last update: no gliding then
+    restart: bool,
     // how long the sound is, e.g. "0:02"
     total: string,
     // the file's tags, shown on the right of the bar; "—" when missing
@@ -90,6 +92,8 @@ export global Store {
     in property <string> board-count;
     in property <image> cover;
     in property <bool> has-cover;
+    // the board has imported folders that can be rescanned
+    in property <bool> has-folders;
     // with a cover: the colours of its left and right edges; without: the board's own gradient
     in property <color> cover-tint;
     in property <color> cover-tint2;

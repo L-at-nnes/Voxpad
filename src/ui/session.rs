@@ -479,6 +479,7 @@ impl Session {
         store.set_board_name(tab.name.clone().into());
         store.set_board_count(sound_count(tab.sounds.len()).into());
         store.set_has_cover(cover.is_some());
+        store.set_has_folders(!tab.imported_folders.is_empty());
         let (tint, tint2) = self
             .st
             .borrow()
@@ -777,6 +778,7 @@ impl Session {
                 tint: sound_colors(&p.sound.name).0,
                 tint2: sound_colors(&p.sound.name).1,
                 show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0 || play.shuffle,
+                restart: false,
                 total: format_duration(p.length_in_ms).into(),
                 artist: tag_or_dash(p.sound.artist.as_deref()).into(),
                 album: tag_or_dash(p.sound.album.as_deref()).into(),
@@ -804,6 +806,12 @@ impl Session {
         if let Ok(mut st) = self.st.try_borrow_mut() {
             st.bar_board = if info.is_some() { board } else { None };
         }
+        let info = info.map(|mut i| {
+            // a bar that jumps back (the next sound, a loop, a seek back) snaps instead of gliding
+            let before = store.get_playback();
+            i.restart = !before.active || i.progress + 0.001 < before.progress;
+            i
+        });
         store.set_playback(info.unwrap_or(PlaybackInfo {
             active: false,
             name: SharedString::new(),
@@ -816,6 +824,7 @@ impl Session {
             tint: Default::default(),
             tint2: Default::default(),
             show_bar: false,
+            restart: false,
             total: SharedString::new(),
             artist: SharedString::new(),
             album: SharedString::new(),
@@ -864,6 +873,22 @@ impl Session {
         self.player.borrow_mut().clear_playing(board);
     }
 
+    /// Once nothing plays on the open board any more, the inspector leaves the sound it was
+    /// showing and goes back to the general panel. `force` ignores a shuffle or play all that
+    /// would otherwise start something next (a manual stop).
+    fn leave_if_idle(&self, board: u32, force: bool) {
+        if self.st.borrow().board != Some(board) || self.st.borrow().capture != Capture::None {
+            return;
+        }
+        let idle = self.player.borrow().get(board).is_none_or(|b| {
+            b.playing.is_none() && (force || (b.queue.is_empty() && !b.shuffle && !b.play_all))
+        });
+        if idle && self.st.borrow().selected.is_some() {
+            self.st.borrow_mut().selected = None;
+            self.refresh_library();
+        }
+    }
+
     pub fn on_event(&self, event: Event) {
         match event {
             Event::SoundPlayed(p) => {
@@ -903,6 +928,7 @@ impl Session {
                 self.refresh_boards();
                 self.refresh_library();
                 self.refresh_playback();
+                self.leave_if_idle(board, false);
             }
             Event::SoundStopped(p) => {
                 let Some(board) = self.tab_of_sound(p.sound.id) else {
@@ -919,6 +945,7 @@ impl Session {
                     self.refresh_boards();
                     self.refresh_library();
                     self.refresh_playback();
+                    self.leave_if_idle(board, false);
                 }
             }
             Event::AllSoundsFinished => {}
@@ -1628,6 +1655,7 @@ impl Session {
         self.refresh_boards();
         self.refresh_library();
         self.refresh_playback();
+        self.leave_if_idle(tab.id, false);
     }
 
     fn play_all(&self) {
@@ -1665,6 +1693,7 @@ impl Session {
         self.refresh_boards();
         self.refresh_library();
         self.refresh_playback();
+        self.leave_if_idle(tab.id, false);
     }
 
     fn playing_on_open_board(&self) -> Option<(u32, PlayingSound)> {
@@ -1704,6 +1733,7 @@ impl Session {
         self.refresh_boards();
         self.refresh_library();
         self.refresh_playback();
+        self.leave_if_idle(board, true);
     }
 
     fn seek_to(&self, ms: u64) {
