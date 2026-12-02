@@ -63,14 +63,17 @@ export component ZoomDots inherits Rectangle {
 }
 
 export component TopBar inherits Rectangle {
-    height: 68px;
+    height: 72px;
 
     HorizontalLayout {
-        padding: 14px;
-        padding-bottom: 6px;
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 16px;
+        padding-bottom: 8px;
         spacing: 12px;
 
         VxInput {
+            border-radius: 20px;
             icon: "search";
             placeholder: "Search sounds";
             preferred-width: 460px;
@@ -154,16 +157,20 @@ export component TopBar inherits Rectangle {
 }
 
 export component Banner inherits Rectangle {
-    height: 190px;
-    border-radius: Theme.radius;
-    background: Store.cover-tint;
+    height: 200px;
+    border-radius: Theme.radius-lg;
+    background: @linear-gradient(135deg, Store.cover-tint, Store.cover-tint2);
     clip: true;
 
+    // the whole picture is shown, centred; the sides are filled with its own edge colours
+    if Store.has-cover: Rectangle {
+        background: @linear-gradient(90deg, Store.cover-tint, Store.cover-tint2);
+    }
     if Store.has-cover: Image {
         width: 100%;
         height: 100%;
         source: Store.cover;
-        image-fit: cover;
+        image-fit: contain;
     }
     // keeps the title legible over any cover
     Rectangle {
@@ -173,21 +180,21 @@ export component Banner inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding: 24px;
+        padding: 28px;
         spacing: 16px;
         VerticalLayout {
             alignment: end;
             spacing: 2px;
             Text {
                 text: Store.board-count;
-                color: #ffffffcc;
-                font-size: 12px;
-                font-weight: 700;
+                color: #ffffffd9;
+                font-size: 13px;
+                font-weight: 600;
             }
             Text {
                 text: Store.board-name;
                 color: #ffffff;
-                font-size: 40px;
+                font-size: 46px;
                 font-weight: 800;
                 overflow: elide;
             }
@@ -315,15 +322,15 @@ component SoundTile inherits Rectangle {
         spacing: 8px;
         Rectangle {
             height: root.width;
-            border-radius: Theme.radius;
-            background: root.s.playing ? root.s.tint.darker(0.5) : area.has-hover ? root.s.tint.brighter(0.15) : root.s.tint;
-            border-width: root.s.selected ? 2px : 0px;
-            border-color: Theme.accent;
+            border-radius: Theme.radius-lg;
+            background: @linear-gradient(150deg, root.s.playing ? root.s.tint.darker(0.4) : area.has-hover ? root.s.tint.brighter(0.12) : root.s.tint, root.s.playing ? root.s.tint2.darker(0.4) : area.has-hover ? root.s.tint2.brighter(0.12) : root.s.tint2);
+            border-width: root.s.selected || root.s.playing ? 2px : 0px;
+            border-color: root.s.playing ? Theme.accent : Theme.text.with-alpha(0.7);
             Icon {
                 name: root.s.playing ? (root.s.paused ? "pause" : "play") : "music";
                 size: root.s.playing ? 30px : 32px;
                 filled: root.s.playing;
-                tint: root.s.playing ? Theme.text : #ffffff80;
+                tint: root.s.playing ? Theme.text : #ffffff73;
             }
         }
         Text {
@@ -362,8 +369,8 @@ component SoundTile inherits Rectangle {
 }
 
 component SoundGrid inherits Rectangle {
-    property <length> gap: 14px;
-    property <length> pad: 4px;
+    property <length> gap: 18px;
+    property <length> pad: 2px;
     property <length> min-tile: [112px, 128px, 150px, 174px, 208px, 256px][clamp(Store.zoom, 0, 5)];
     property <int> cols: max(1, ((self.width - 2 * self.pad - 12px + self.gap) / (self.min-tile + self.gap)).floor());
     property <length> tile: (self.width - 2 * self.pad - 12px - (self.cols - 1) * self.gap) / self.cols;
@@ -397,7 +404,7 @@ component SoundRowItem inherits Rectangle {
     in property <SoundItem> s;
     in property <bool> with-album: true;
 
-    height: 40px;
+    height: 44px;
     border-radius: Theme.radius-sm;
     background: root.s.selected ? Theme.accent-soft : area.has-hover ? Theme.surface : transparent;
 
@@ -509,7 +516,7 @@ component AlbumCard inherits Rectangle {
         Rectangle {
             width: 44px;
             border-radius: 8px;
-            background: root.album.tint;
+            background: @linear-gradient(150deg, root.album.tint, root.album.tint2);
             Icon {
                 name: "disc";
                 size: 22px;
