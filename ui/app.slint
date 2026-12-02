@@ -90,16 +90,16 @@ export component MainWindow inherits Window {
                 if !Store.has-board: Welcome { }
                 if Store.has-board: TopBar { }
                 if Store.has-board: VerticalLayout {
-                    padding-left: 14px;
-                    padding-right: 14px;
+                    padding-left: 24px;
+                    padding-right: 24px;
                     padding-bottom: 14px;
-                    spacing: 14px;
+                    spacing: 18px;
                     Banner { }
                     SoundArea {
                         vertical-stretch: 1;
                     }
-                    if Store.playback.active: PlaybackBar { }
                 }
+                if Store.has-board && Store.playback.active && Store.playback.show-bar: PlaybackBar { }
             }
 
             if Store.has-board: Inspector { }
