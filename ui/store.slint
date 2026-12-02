@@ -53,6 +53,13 @@ export struct OutputItem {
     missing: bool,
 }
 
+export struct QueueItem {
+    name: string,
+    duration: string,
+    tint: color,
+    tint2: color,
+}
+
 export struct PlaybackInfo {
     active: bool,
     name: string,
@@ -100,6 +107,10 @@ export global Store {
     in property <[SoundItem]> list;
     in property <[AlbumItem]> albums;
     in property <string> open-album;
+    // the open album's look and size, for its header
+    in property <color> album-tint;
+    in property <color> album-tint2;
+    in property <string> album-tracks;
     // 0 nothing to show, 1 empty board, 2 no search match, 3 empty tag, 4 every sound is tagged
     in property <int> empty-kind;
     in-out property <string> search;
@@ -129,7 +140,11 @@ export global Store {
     in property <bool> play-all-active;
     in property <bool> play-all-shuffle;
     in property <int> play-all-count;
-    in property <[string]> queue;
+    in property <[QueueItem]> queue;
+    // how long the queue lasts in all, empty when the lengths are unknown
+    in property <string> queue-total;
+    // the selected sound is the one playing
+    in property <bool> sel-playing;
     in property <PlaybackInfo> playback;
 
     // --- settings
@@ -186,7 +201,6 @@ export global Actions {
     callback columns-changed(int);
     callback open-album(string);
     callback close-album;
-    callback play-album(bool);
 
     // sounds
     callback select-sound(int);

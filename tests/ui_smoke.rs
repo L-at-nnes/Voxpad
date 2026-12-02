@@ -200,7 +200,11 @@ fn the_queue_is_per_board_and_shows_sound_names() {
     let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
     actions.invoke_add_to_queue(1);
     actions.invoke_add_to_queue(2);
-    let queue: Vec<_> = store.get_queue().iter().map(|s| s.to_string()).collect();
+    let queue: Vec<_> = store
+        .get_queue()
+        .iter()
+        .map(|s| s.name.to_string())
+        .collect();
     assert_eq!(queue, vec!["Airhorn", "Sad Trombone"]);
     actions.invoke_remove_from_queue(0);
     assert_eq!(store.get_queue().row_count(), 1);

@@ -6,8 +6,8 @@ use super::convert::{
     board_colors, edge_colors, format_duration, initials, sound_colors, sound_count, track_count,
 };
 use super::{
-    Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, SoundItem, SoundRow,
-    Store, TagItem,
+    Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, QueueItem, SoundItem,
+    SoundRow, Store, TagItem,
 };
 use crate::commands::{boards, hotkeys as hotkey_cmd, settings as settings_cmd, sounds, system};
 use crate::ctx::{Ctx, Event};
@@ -517,14 +517,23 @@ impl Session {
         }
         let open_album = album.filter(|a| groups.iter().any(|(n, _)| n == a));
         store.set_open_album(open_album.clone().unwrap_or_default().into());
+        if let Some(a) = &open_album {
+            store.set_album_tint(board_colors(a).0);
+            store.set_album_tint2(board_colors(a).1);
+            let n = groups
+                .iter()
+                .find(|(name, _)| name == a)
+                .map_or(0, |(_, v)| v.len());
+            store.set_album_tracks(track_count(n).into());
+        }
         store.set_albums(model(
             groups
                 .iter()
                 .map(|(name, v)| AlbumItem {
                     name: name.clone().into(),
                     tracks: track_count(v.len()).into(),
-                    tint: sound_colors(name).0,
-                    tint2: sound_colors(name).1,
+                    tint: board_colors(name).0,
+                    tint2: board_colors(name).1,
                 })
                 .collect(),
         ));
@@ -581,8 +590,8 @@ impl Session {
                     .into(),
             );
             store.set_sel_hotkey(crate::hotkeys::get_key_sequence(&s.hotkeys).into());
-            store.set_sel_tint(sound_colors(&s.name).0);
-            store.set_sel_tint2(sound_colors(&s.name).1);
+            store.set_sel_tint(board_colors(&s.name).0);
+            store.set_sel_tint2(board_colors(&s.name).1);
             store.set_sel_volume(s.local_volume.unwrap_or(settings.local_volume));
             store.set_sel_volume_custom(s.local_volume.is_some());
             store.set_sel_loop(s.repeat.unwrap_or(settings.default_loop));
@@ -624,22 +633,40 @@ impl Session {
             board_play.is_some_and(|b| b.play_all && (!b.queue.is_empty() || b.playing.is_some())),
         );
         store.set_play_all_count(in_filter.len() as i32);
-        let queue: Vec<SharedString> = board_play
+        let queued: Vec<&Sound> = board_play
             .map(|b| {
                 b.queue
                     .iter()
-                    .map(|id| {
-                        tab.sounds
-                            .iter()
-                            .find(|s| s.id == *id)
-                            .map(|s| s.name.as_str())
-                            .unwrap_or("?")
-                            .into()
-                    })
+                    .filter_map(|id| tab.sounds.iter().find(|s| s.id == *id))
                     .collect()
             })
             .unwrap_or_default();
-        store.set_queue(model(queue));
+        let queue_ms: u64 = queued.iter().filter_map(|s| s.length_in_ms).sum();
+        store.set_queue_total(if queue_ms > 0 {
+            format_duration(queue_ms).into()
+        } else {
+            SharedString::new()
+        });
+        store.set_queue(model(
+            queued
+                .iter()
+                .map(|s| QueueItem {
+                    name: s.name.clone().into(),
+                    duration: s
+                        .length_in_ms
+                        .map(format_duration)
+                        .unwrap_or_default()
+                        .into(),
+                    tint: sound_colors(&s.name).0,
+                    tint2: sound_colors(&s.name).1,
+                })
+                .collect(),
+        ));
+        store.set_sel_playing(sel.is_some_and(|s| {
+            board_play
+                .and_then(|b| b.playing.as_ref())
+                .is_some_and(|p| p.sound.id == s.id)
+        }));
     }
 
     fn refresh_settings(&self) {
@@ -944,7 +971,6 @@ impl Session {
         on!(on_open_album, |s, name| s
             .open_album(Some(name.to_string())));
         on!(on_close_album, |s| s.open_album(None));
-        on!(on_play_album, |s, sequential| s.play_album(sequential));
 
         // sounds
         on!(on_select_sound, |s, id| s.select_sound(if id < 0 {
@@ -1405,24 +1431,6 @@ impl Session {
         self.refresh_library();
     }
 
-    fn play_album(&self, sequential: bool) {
-        let Some(tab) = self.active_tab() else { return };
-        let Some(ui) = self.ui() else { return };
-        let ids: Vec<u32> = ui
-            .global::<Store>()
-            .get_list()
-            .iter()
-            .map(|s| s.id as u32)
-            .collect();
-        let first = self
-            .player
-            .borrow_mut()
-            .start_sequence(tab.id, ids, !sequential);
-        if let Some(first) = first {
-            self.start(first, false);
-        }
-    }
-
     // ---- sounds ---------------------------------------------------------------------------
 
     fn select_sound(&self, id: Option<u32>) {
@@ -1564,7 +1572,15 @@ impl Session {
             self.stop_board_sound(tab.id);
         } else {
             let filter = self.effective_active_filter(&tab);
-            let pool = self.pool(tab.id, &filter);
+            let mut pool = self.pool(tab.id, &filter);
+            // inside an open album, "play all" plays that album
+            if let Some(ui) = self.ui() {
+                let store = ui.global::<Store>();
+                if store.get_view_mode() == 2 && !store.get_open_album().is_empty() {
+                    let album: Vec<u32> = store.get_list().iter().map(|s| s.id as u32).collect();
+                    pool.retain(|id| album.contains(id));
+                }
+            }
             let shuffle = self.settings().play_all_shuffle;
             let first = self
                 .player

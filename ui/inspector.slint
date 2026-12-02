@@ -104,10 +104,9 @@ component NowPlaying inherits Rectangle {
             border-radius: 10px;
             background: @linear-gradient(150deg, Store.playback.tint, Store.playback.tint2);
             Icon {
-                name: Store.playback.paused ? "pause" : "play";
-                size: 18px;
-                filled: true;
-                tint: #ffffffd9;
+                name: Store.playback.paused ? "pause" : "music";
+                size: 20px;
+                tint: #ffffffb3;
             }
         }
         VerticalLayout {
@@ -138,8 +137,14 @@ component NowPlaying inherits Rectangle {
                     font-size: 10px;
                 }
                 Text {
-                    text: Store.playback.remaining;
+                    text: Store.playback.total;
                     color: Theme.text-dim;
+                    font-size: 10px;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: Store.playback.remaining;
+                    color: Theme.accent;
                     font-size: 10px;
                     horizontal-alignment: right;
                 }
@@ -198,6 +203,39 @@ component SoundDetails inherits VerticalLayout {
             font-size: 12px;
             vertical-alignment: center;
             horizontal-stretch: 0;
+        }
+    }
+
+    // elapsed, bar and remaining while this sound plays
+    if Store.sel-playing: HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: Store.playback.position;
+            color: Theme.text-dim;
+            font-size: 11px;
+            vertical-alignment: center;
+            width: 34px;
+        }
+        Rectangle {
+            Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.surface-3;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Store.playback.progress, 0, 1);
+                    border-radius: 2px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        Text {
+            text: Store.playback.remaining;
+            color: Theme.accent;
+            font-size: 11px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 38px;
         }
     }
 
@@ -344,6 +382,7 @@ component SoundDetails inherits VerticalLayout {
 
 // shown when nothing is selected: the global settings and the board's play modes
 component GeneralPanel inherits VerticalLayout {
+    alignment: start;
     spacing: 14px;
     SectionLabel {
         text: "GENERAL";
@@ -477,54 +516,131 @@ component GeneralPanel inherits VerticalLayout {
     }
 
     if Store.has-board && Store.playback.active && !Store.playback.show-bar: NowPlaying { }
-
-    if Store.has-board: Rectangle {
-        height: 150px;
+    if Store.has-board && !Store.playback.active: Rectangle {
+        height: 50px;
         border-radius: Theme.radius;
         border-width: 1px;
         border-color: Theme.border;
+        HorizontalLayout {
+            alignment: center;
+            spacing: 10px;
+            Icon {
+                name: "music";
+                size: 18px;
+                tint: Theme.text-dim;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: "Nothing playing";
+                color: Theme.text-dim;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    if Store.has-board: Rectangle {
+        height: 36px + max(1, min(Store.queue.length, 5)) * 40px + (Store.queue.length == 0 ? 8px : 0px);
+        border-radius: Theme.radius;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
         VerticalLayout {
-            padding: 12px;
-            spacing: 6px;
             HorizontalLayout {
-                SectionLabel {
-                    text: "QUEUE";
+                height: 36px;
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 8px;
+                Text {
+                    text: "QUEUE" + (Store.queue.length > 0 ? " (" + Store.queue.length + ")" : "");
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 1px;
+                    vertical-alignment: center;
                 }
-                if Store.queue.length > 0: VxButton {
-                    kind: 3;
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if Store.queue-total != "": Text {
+                    text: Store.queue-total;
+                    color: Theme.text-dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+                if Store.queue.length > 0: Text {
                     text: "Clear";
-                    min-height: 24px;
-                    pad-x: 8px;
-                    clicked => {
-                        Actions.clear-queue();
+                    color: Theme.accent;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Actions.clear-queue();
+                        }
                     }
                 }
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
             }
             if Store.queue.length == 0: Text {
                 text: "Queue is empty — right-click a sound to add it";
                 color: Theme.text-dim;
                 font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
                 wrap: word-wrap;
             }
             if Store.queue.length > 0: ScrollView {
                 VerticalLayout {
-                    for name[i] in Store.queue: HorizontalLayout {
-                        height: 28px;
-                        spacing: 6px;
-                        Text {
-                            text: name;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        IconButton {
-                            icon: "close";
-                            size: 24px;
-                            icon-size: 12px;
-                            y: (parent.height - self.height) / 2;
-                            clicked => {
-                                Actions.remove-from-queue(i);
+                    for item[i] in Store.queue: Rectangle {
+                        height: 40px;
+                        background: row-area.has-hover ? Theme.surface-2 : transparent;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            spacing: 10px;
+                            Rectangle {
+                                width: 26px;
+                                height: 26px;
+                                y: (parent.height - self.height) / 2;
+                                border-radius: 6px;
+                                background: @linear-gradient(150deg, item.tint, item.tint2);
+                                Icon {
+                                    name: "music";
+                                    size: 13px;
+                                    tint: #ffffffb3;
+                                }
                             }
+                            Text {
+                                text: item.name;
+                                color: Theme.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: item.duration;
+                                color: Theme.text-dim;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 0;
+                            }
+                            IconButton {
+                                icon: "close";
+                                size: 24px;
+                                icon-size: 12px;
+                                y: (parent.height - self.height) / 2;
+                                clicked => {
+                                    Actions.remove-from-queue(i);
+                                }
+                            }
+                        }
+                        row-area := TouchArea {
+                            width: parent.width - 40px;
                         }
                     }
                 }
