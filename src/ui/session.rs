@@ -32,7 +32,7 @@ enum Capture {
 
 /// From this length a sound gets the transport bar; shorter ones only show the compact card in the
 /// inspector (unless shuffle is on, which needs previous/next).
-const LONG_SOUND_MS: u64 = 60_000;
+const LONG_SOUND_MS: u64 = 30_000;
 
 fn tag_or_dash(value: Option<&str>) -> &str {
     value.filter(|v| !v.is_empty()).unwrap_or("—")
@@ -68,6 +68,8 @@ struct State {
     images: HashMap<String, slint::Image>,
     /// The colours of the left and right edges of each decoded cover, for the banner's fill.
     edges: HashMap<String, (slint::Color, slint::Color)>,
+    /// The album a board's shuffle was started inside of, so it only picks from that album.
+    shuffle_album: HashMap<u32, String>,
 }
 
 pub struct Session {
@@ -179,6 +181,7 @@ impl Session {
                 vb_installing: false,
                 images: HashMap::new(),
                 edges: HashMap::new(),
+                shuffle_album: HashMap::new(),
             }),
             player: RefCell::new(Player::default()),
             toast_timer: slint::Timer::default(),
@@ -271,6 +274,28 @@ impl Session {
                     .collect()
             })
             .unwrap_or_default()
+    }
+
+    /// The sounds a shuffle may pick from: the tag filter, narrowed to the album it was started in.
+    fn shuffle_pool(&self, board: u32, filter: &TagFilter) -> Vec<u32> {
+        let mut pool = self.pool(board, filter);
+        let album = self.st.borrow().shuffle_album.get(&board).cloned();
+        if let (Some(album), Some(tab)) = (album, self.tab_by_id(board)) {
+            pool.retain(|id| {
+                tab.sounds
+                    .iter()
+                    .any(|s| s.id == *id && s.album.as_deref() == Some(album.as_str()))
+            });
+        }
+        pool
+    }
+
+    /// The album open in the album view, if any.
+    fn open_album_name(&self) -> Option<String> {
+        let ui = self.ui()?;
+        let store = ui.global::<Store>();
+        let name = store.get_open_album();
+        (store.get_view_mode() == 2 && !name.is_empty()).then(|| name.to_string())
     }
 
     fn effective_active_filter(&self, tab: &Tab) -> TagFilter {
@@ -741,7 +766,7 @@ impl Session {
                 can_next: player.can_skip_next(b, pool_len),
                 tint: sound_colors(&p.sound.name).0,
                 tint2: sound_colors(&p.sound.name).1,
-                show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0 || play.shuffle,
+                show_bar: p.length_in_ms >= LONG_SOUND_MS || p.length_in_ms == 0,
                 total: format_duration(p.length_in_ms).into(),
                 artist: tag_or_dash(p.sound.artist.as_deref()).into(),
                 album: tag_or_dash(p.sound.album.as_deref()).into(),
@@ -835,7 +860,7 @@ impl Session {
                     .get(board)
                     .map(|b| b.shuffle_filter.clone())
                     .unwrap_or_default();
-                let pool = self.pool(board, &filter);
+                let pool = self.shuffle_pool(board, &filter);
                 let next = self
                     .player
                     .borrow_mut()
@@ -1546,7 +1571,16 @@ impl Session {
         let Some(tab) = self.active_tab() else { return };
         let was_on = self.player.borrow().get(tab.id).is_some_and(|b| b.shuffle);
         let filter = self.effective_active_filter(&tab);
-        let pool = self.pool(tab.id, &filter);
+        // started inside an open album: only that album (and tag) is shuffled
+        match (was_on, self.open_album_name()) {
+            (false, Some(album)) => {
+                self.st.borrow_mut().shuffle_album.insert(tab.id, album);
+            }
+            _ => {
+                self.st.borrow_mut().shuffle_album.remove(&tab.id);
+            }
+        }
+        let pool = self.shuffle_pool(tab.id, &filter);
         let first = self
             .player
             .borrow_mut()
@@ -1575,9 +1609,13 @@ impl Session {
             let mut pool = self.pool(tab.id, &filter);
             // inside an open album, "play all" plays that album
             if let Some(ui) = self.ui() {
-                let store = ui.global::<Store>();
-                if store.get_view_mode() == 2 && !store.get_open_album().is_empty() {
-                    let album: Vec<u32> = store.get_list().iter().map(|s| s.id as u32).collect();
+                if self.open_album_name().is_some() {
+                    let album: Vec<u32> = ui
+                        .global::<Store>()
+                        .get_list()
+                        .iter()
+                        .map(|s| s.id as u32)
+                        .collect();
                     pool.retain(|id| album.contains(id));
                 }
             }
@@ -1669,7 +1707,7 @@ impl Session {
             .get(tab.id)
             .map(|b| b.shuffle_filter.clone())
             .unwrap_or_default();
-        let pool = self.pool(tab.id, &filter);
+        let pool = self.shuffle_pool(tab.id, &filter);
         let next = self.player.borrow_mut().skip_next(tab.id, &pool);
         self.follow(next);
         self.refresh_library();
