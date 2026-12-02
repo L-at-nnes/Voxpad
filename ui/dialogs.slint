@@ -438,6 +438,7 @@ component SoundTagsDialog inherits Modal {
             spacing-vertical: 6px;
             for t in Store.sound-tags: Chip {
                 text: t.name;
+                large: true;
                 active: t.active;
                 clicked => {
                     if t.active {

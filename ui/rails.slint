@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
 import { Store, Actions, BoardItem, TagItem } from "store.slint";
+import { VxMenu, VxMenuItem, VxMenuLabel } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 
 component BoardButton inherits Rectangle {
@@ -74,78 +75,70 @@ component BoardButton inherits Rectangle {
         }
     }
 
-    ContextMenuArea {
-        Menu {
-            MenuItem {
-                title: "Move up";
-                enabled: !root.first;
-                activated => {
-                    Actions.move-board(root.board.id, -1);
-                }
+    area := TouchArea {
+        property <length> start-y;
+        property <bool> dragging;
+        property <bool> swallow;
+        mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                menu.open-at(self.mouse-x, self.mouse-y);
             }
-            MenuItem {
-                title: "Move down";
-                enabled: !root.last;
-                activated => {
-                    Actions.move-board(root.board.id, 1);
-                }
-            }
-            MenuItem {
-                title: "Merge into a soundboard…";
-                activated => {
-                    Store.dialog-id = root.board.id;
-                    Store.dialog-text = root.board.name;
-                    Store.dialog-aux = "";
-                    Store.dialog = 3;
-                }
-            }
-            MenuItem {
-                title: "Delete soundboard";
-                activated => {
-                    Store.dialog-id = root.board.id;
-                    Store.dialog-text = root.board.name;
-                    Store.dialog = 6;
+            if ev.button == PointerEventButton.left {
+                if ev.kind == PointerEventKind.down {
+                    self.start-y = self.mouse-y;
+                    self.dragging = false;
+                    self.swallow = false;
+                } else if ev.kind == PointerEventKind.up {
+                    if self.dragging {
+                        self.swallow = true;
+                        root.drag-end();
+                    }
+                    self.dragging = false;
                 }
             }
         }
-        area := TouchArea {
-            property <length> start-y;
-            property <bool> dragging;
-            property <bool> swallow;
-            mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
-            pointer-event(ev) => {
-                if ev.button == PointerEventButton.left {
-                    if ev.kind == PointerEventKind.down {
-                        self.start-y = self.mouse-y;
-                        self.dragging = false;
-                        self.swallow = false;
-                    } else if ev.kind == PointerEventKind.up {
-                        if self.dragging {
-                            self.swallow = true;
-                            root.drag-end();
-                        }
-                        self.dragging = false;
-                    }
+        moved => {
+            if self.pressed {
+                if !self.dragging && abs(self.mouse-y - self.start-y) > 8px {
+                    self.dragging = true;
+                }
+                if self.dragging {
+                    root.drag-delta(self.mouse-y - self.start-y);
                 }
             }
-            moved => {
-                if self.pressed {
-                    if !self.dragging && abs(self.mouse-y - self.start-y) > 8px {
-                        self.dragging = true;
-                    }
-                    if self.dragging {
-                        root.drag-delta(self.mouse-y - self.start-y);
-                    }
-                }
+        }
+        clicked => {
+            if !self.swallow {
+                Actions.select-board(root.board.id);
             }
+            self.swallow = false;
+        }
+    }
+
+    menu := VxMenu {
+        if Store.boards.length > 1: VxMenuItem {
+            text: "Merge into a soundboard…";
+            icon: "grid-view";
             clicked => {
-                if !self.swallow {
-                    Actions.select-board(root.board.id);
-                }
-                self.swallow = false;
+                Store.dialog-id = root.board.id;
+                Store.dialog-text = root.board.name;
+                Store.dialog-aux = "";
+                Store.dialog = 3;
+            }
+        }
+        VxMenuItem {
+            text: "Delete soundboard";
+            icon: "trash";
+            danger: true;
+            clicked => {
+                Store.dialog-id = root.board.id;
+                Store.dialog-text = root.board.name;
+                Store.dialog = 6;
             }
         }
     }
+
 }
 
 export component BoardRail inherits Rectangle {
@@ -323,95 +316,71 @@ component TagRow inherits Rectangle {
         }
     }
 
-    ContextMenuArea {
-        Menu {
-            MenuItem {
-                title: "Rename tag";
-                enabled: root.tag.kind == 2;
-                activated => {
-                    Store.dialog-aux = root.tag.name;
-                    Store.dialog-text = root.tag.name;
-                    Store.dialog = 7;
-                }
+    area := TouchArea {
+        property <length> start-y;
+        property <bool> dragging;
+        property <bool> swallow;
+        mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up && root.tag.kind == 2 {
+                menu.open-at(self.mouse-x, self.mouse-y);
             }
-            MenuItem {
-                title: "Move up";
-                enabled: root.tag.kind == 2 && !root.first;
-                activated => {
-                    Actions.move-tag-order(root.tag.name, -1);
-                }
-            }
-            MenuItem {
-                title: "Move down";
-                enabled: root.tag.kind == 2 && !root.last;
-                activated => {
-                    Actions.move-tag-order(root.tag.name, 1);
-                }
-            }
-            MenuItem {
-                title: "Turn into a soundboard";
-                enabled: root.tag.kind == 2;
-                activated => {
-                    Store.dialog-aux = root.tag.name;
-                    Store.dialog-text = root.tag.name;
-                    Store.dialog = 5;
-                }
-            }
-            MenuItem {
-                title: "Move to…";
-                enabled: root.tag.kind == 2;
-                activated => {
-                    Store.dialog-aux = root.tag.name;
-                    Store.dialog = 8;
-                }
-            }
-            MenuItem {
-                title: "Delete tag";
-                enabled: root.tag.kind == 2;
-                activated => {
-                    root.confirming = true;
+            if ev.button == PointerEventButton.left {
+                if ev.kind == PointerEventKind.down {
+                    self.start-y = self.mouse-y;
+                    self.dragging = false;
+                    self.swallow = false;
+                } else if ev.kind == PointerEventKind.up {
+                    if self.dragging {
+                        self.swallow = true;
+                        root.drag-end();
+                    }
+                    self.dragging = false;
                 }
             }
         }
-        area := TouchArea {
-            property <length> start-y;
-            property <bool> dragging;
-            property <bool> swallow;
-            mouse-cursor: self.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
-            pointer-event(ev) => {
-                if ev.button == PointerEventButton.left {
-                    if ev.kind == PointerEventKind.down {
-                        self.start-y = self.mouse-y;
-                        self.dragging = false;
-                        self.swallow = false;
-                    } else if ev.kind == PointerEventKind.up {
-                        if self.dragging {
-                            self.swallow = true;
-                            root.drag-end();
-                        }
-                        self.dragging = false;
-                    }
+        moved => {
+            if self.pressed && root.tag.kind == 2 {
+                if !self.dragging && (abs(self.mouse-y - self.start-y) > 8px || self.mouse-x < 0px) {
+                    self.dragging = true;
+                }
+                if self.dragging {
+                    // the window position of the pointer, to find the board rail under it
+                    root.drag-delta(self.mouse-y - self.start-y, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
                 }
             }
-            moved => {
-                if self.pressed && root.tag.kind == 2 {
-                    if !self.dragging && (abs(self.mouse-y - self.start-y) > 8px || self.mouse-x < 0px) {
-                        self.dragging = true;
-                    }
-                    if self.dragging {
-                        // the window position of the pointer, to find the board rail under it
-                        root.drag-delta(self.mouse-y - self.start-y, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
-                    }
-                }
+        }
+        clicked => {
+            if !self.swallow {
+                Actions.select-tag(root.tag.kind, root.tag.name);
             }
+            self.swallow = false;
+        }
+    }
+
+    menu := VxMenu {
+        VxMenuItem {
+            text: "Turn into a soundboard";
+            icon: "grid-view";
             clicked => {
-                if !self.swallow {
-                    Actions.select-tag(root.tag.kind, root.tag.name);
-                }
-                self.swallow = false;
+                Store.dialog-aux = root.tag.name;
+                Store.dialog-text = root.tag.name;
+                Store.dialog = 5;
+            }
+        }
+        if Store.boards.length > 1: VxMenuLabel {
+            text: "MOVE TO…";
+        }
+        for board in Store.boards: VxMenuItem {
+            visible: !board.active;
+            height: board.active ? 0px : 34px;
+            text: board.name;
+            clicked => {
+                Actions.move-tag(root.tag.name, board.id);
             }
         }
     }
+
 
     // rename and delete, over the count while the row is hovered
     if root.show-actions: Rectangle {

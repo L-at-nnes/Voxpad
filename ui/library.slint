@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
-import { VxButton, IconButton, VxInput, ProgressLine } from "widgets.slint";
+import { VxButton, IconButton, VxInput, ProgressLine, VxMenu, VxMenuItem } from "widgets.slint";
 import { Store, Actions, SoundItem, SoundRow, AlbumItem } from "store.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -303,42 +303,23 @@ component HotkeyChip inherits Rectangle {
     }
 }
 
-component SoundMenu inherits ContextMenuArea {
+component SoundMenu inherits VxMenu {
     in property <SoundItem> s;
-    Menu {
-        MenuItem {
-            title: "Play";
-            activated => {
-                Actions.play-sound(root.s.id);
-            }
+    VxMenuItem {
+        text: "Add to queue";
+        icon: "repeat";
+        clicked => {
+            Actions.add-to-queue(root.s.id);
         }
-        MenuItem {
-            title: "Add to queue";
-            activated => {
-                Actions.add-to-queue(root.s.id);
-            }
-        }
-        MenuItem {
-            title: "Manage tags";
-            activated => {
-                Actions.select-sound(root.s.id);
-                Store.dialog-id = root.s.id;
-                Store.dialog-text = "";
-                Store.dialog = 4;
-            }
-        }
-        MenuItem {
-            title: "Set keybind";
-            activated => {
-                Actions.select-sound(root.s.id);
-                Actions.begin-hotkey(root.s.id);
-            }
-        }
-        MenuItem {
-            title: "Delete sound";
-            activated => {
-                Actions.delete-sound(root.s.id);
-            }
+    }
+    VxMenuItem {
+        text: "Manage tags";
+        icon: "tag";
+        clicked => {
+            Actions.select-sound(root.s.id);
+            Store.dialog-id = root.s.id;
+            Store.dialog-text = "";
+            Store.dialog = 4;
         }
     }
 }
@@ -392,22 +373,28 @@ component SoundTile inherits Rectangle {
         }
     }
 
-    SoundMenu {
-        s: root.s;
-        area := TouchArea {
-            width: 100%;
-            height: root.width + 30px;
-            mouse-cursor: pointer;
-            clicked => {
-                Actions.select-sound(root.s.id);
-                if root.s.playing {
-                    Actions.stop();
-                } else {
-                    Actions.play-sound(root.s.id);
-                }
+    area := TouchArea {
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                menu.open-at(self.mouse-x, self.mouse-y);
+            }
+        }
+        width: 100%;
+        height: root.width + 30px;
+        mouse-cursor: pointer;
+        clicked => {
+            Actions.select-sound(root.s.id);
+            if root.s.playing {
+                Actions.stop();
+            } else {
+                Actions.play-sound(root.s.id);
             }
         }
     }
+    menu := SoundMenu {
+        s: root.s;
+    }
+
 }
 
 component SoundGrid inherits Rectangle {
@@ -492,20 +479,26 @@ component SoundRowItem inherits Rectangle {
         }
     }
 
-    SoundMenu {
-        s: root.s;
-        area := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                Actions.select-sound(root.s.id);
-                if root.s.playing {
-                    Actions.stop();
-                } else {
-                    Actions.play-sound(root.s.id);
-                }
+    area := TouchArea {
+        pointer-event(ev) => {
+            if ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up {
+                menu.open-at(self.mouse-x, self.mouse-y);
+            }
+        }
+        mouse-cursor: pointer;
+        clicked => {
+            Actions.select-sound(root.s.id);
+            if root.s.playing {
+                Actions.stop();
+            } else {
+                Actions.play-sound(root.s.id);
             }
         }
     }
+    menu := SoundMenu {
+        s: root.s;
+    }
+
 }
 
 component SoundList inherits VerticalLayout {
