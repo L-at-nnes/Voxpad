@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
-import { VxButton, IconButton, VxInput } from "widgets.slint";
+import { VxButton, IconButton, VxInput, ProgressLine } from "widgets.slint";
 import { Store, Actions, SoundItem, SoundRow, AlbumItem } from "store.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -333,19 +333,12 @@ component SoundTile inherits Rectangle {
                 tint: root.s.playing ? Theme.accent : #ffffff73;
             }
             // how far the sound is
-            if root.s.playing: Rectangle {
+            if root.s.playing: ProgressLine {
                 x: 10px;
                 y: parent.height - 14px;
                 width: parent.width - 20px;
-                height: 4px;
-                border-radius: 2px;
-                background: #00000066;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * clamp(Store.playback.progress, 0, 1);
-                    border-radius: 2px;
-                    background: Theme.accent;
-                }
+                track: #00000066;
+                value: Store.playback.progress;
             }
         }
         Text {
@@ -377,7 +370,11 @@ component SoundTile inherits Rectangle {
             mouse-cursor: pointer;
             clicked => {
                 Actions.select-sound(root.s.id);
-                Actions.play-sound(root.s.id);
+                if root.s.playing {
+                    Actions.stop();
+                } else {
+                    Actions.play-sound(root.s.id);
+                }
             }
         }
     }
@@ -471,7 +468,11 @@ component SoundRowItem inherits Rectangle {
             mouse-cursor: pointer;
             clicked => {
                 Actions.select-sound(root.s.id);
-                Actions.play-sound(root.s.id);
+                if root.s.playing {
+                    Actions.stop();
+                } else {
+                    Actions.play-sound(root.s.id);
+                }
             }
         }
     }
