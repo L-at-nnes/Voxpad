@@ -111,6 +111,25 @@ export component VxSwitch inherits Rectangle {
 }
 
 // Horizontal slider drawn from a track and a knob. `value` runs from `minimum` to `maximum`.
+// A thin progress line. The value arrives in steps, so the fill glides between them.
+export component ProgressLine inherits Rectangle {
+    in property <float> value;
+    in property <color> track: Theme.surface-3;
+    height: 4px;
+    border-radius: 2px;
+    background: root.track;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        border-radius: 2px;
+        background: Theme.accent;
+        animate width {
+            duration: 120ms;
+            easing: linear;
+        }
+    }
+}
+
 export component VxSlider inherits Rectangle {
     in-out property <float> value;
     in property <float> minimum: 0;
@@ -137,6 +156,10 @@ export component VxSlider inherits Rectangle {
             width: parent.width * root.ratio;
             border-radius: 2px;
             background: Theme.accent;
+            animate width {
+                duration: area.pressed ? 0ms : 120ms;
+                easing: linear;
+            }
         }
     }
     Rectangle {
@@ -146,6 +169,10 @@ export component VxSlider inherits Rectangle {
         background: Theme.text;
         x: (parent.width - self.width) * root.ratio;
         y: (parent.height - self.height) / 2;
+        animate x {
+            duration: area.pressed ? 0ms : 120ms;
+            easing: linear;
+        }
     }
 
     area := TouchArea {
