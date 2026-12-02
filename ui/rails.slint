@@ -71,17 +71,6 @@ component BoardButton inherits Rectangle {
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
-            // something is playing on this board
-            if root.board.playing: Rectangle {
-                x: parent.width - 16px;
-                y: parent.height - 16px;
-                width: 10px;
-                height: 10px;
-                border-radius: 5px;
-                background: Theme.accent;
-                border-width: 2px;
-                border-color: Theme.surface;
-            }
         }
     }
 
