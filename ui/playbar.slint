@@ -5,10 +5,13 @@ import { Store, Actions } from "store.slint";
 
 // Transport for long sounds (and shuffle): a bar along the bottom of the main column.
 export component PlaybackBar inherits Rectangle {
-    height: 76px;
+    height: 72px;
     background: Theme.surface;
 
     Rectangle {
+        x: 0;
+        y: 0;
+        width: parent.width;
         height: 1px;
         background: Theme.border;
     }
@@ -25,10 +28,10 @@ export component PlaybackBar inherits Rectangle {
             HorizontalLayout {
                 spacing: 12px;
                 Rectangle {
-                    width: 46px;
-                    height: 46px;
+                    width: 38px;
+                    height: 38px;
                     y: (parent.height - self.height) / 2;
-                    border-radius: 10px;
+                    border-radius: Theme.radius-sm;
                     background: @linear-gradient(150deg, Store.playback.tint, Store.playback.tint2);
                     Icon {
                         name: "music";
@@ -39,7 +42,8 @@ export component PlaybackBar inherits Rectangle {
                 Text {
                     text: Store.playback.name;
                     color: Theme.text;
-                    font-weight: 600;
+                    font-size: 13px;
+                    font-weight: 500;
                     vertical-alignment: center;
                     overflow: elide;
                 }
@@ -48,9 +52,9 @@ export component PlaybackBar inherits Rectangle {
 
         // controls over the progress line
         VerticalLayout {
-            width: 460px;
-            padding-top: 9px;
-            padding-bottom: 9px;
+            width: 420px;
+            padding-top: 8px;
+            padding-bottom: 8px;
             spacing: 4px;
             HorizontalLayout {
                 alignment: center;
@@ -69,9 +73,9 @@ export component PlaybackBar inherits Rectangle {
                     }
                 }
                 Rectangle {
-                    width: 40px;
-                    height: 40px;
-                    border-radius: 20px;
+                    width: 38px;
+                    height: 38px;
+                    border-radius: 19px;
                     background: pause-area.pressed ? Theme.accent-press : Theme.accent;
                     Icon {
                         name: Store.playback.paused ? "play" : "pause";
@@ -105,7 +109,7 @@ export component PlaybackBar inherits Rectangle {
                 Text {
                     text: Store.playback.position;
                     color: Theme.text-dim;
-                    font-size: 12px;
+                    font-size: 11px;
                     vertical-alignment: center;
                     horizontal-alignment: right;
                     width: 40px;
@@ -120,8 +124,8 @@ export component PlaybackBar inherits Rectangle {
                 }
                 Text {
                     text: Store.playback.remaining;
-                    color: Theme.text-dim;
-                    font-size: 12px;
+                    color: Theme.accent;
+                    font-size: 11px;
                     vertical-alignment: center;
                     width: 46px;
                 }
