@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icon } from "icons.slint";
-import { VxButton, IconButton, VxSwitch, VxSlider, VxInput, Chip, SectionLabel } from "widgets.slint";
+import { VxButton, IconButton, VxSwitch, VxSlider, VxInput, Chip, SectionLabel, ProgressLine } from "widgets.slint";
 import { Store, Actions } from "store.slint";
 import { ScrollView } from "std-widgets.slint";
 
@@ -119,16 +119,8 @@ component NowPlaying inherits Rectangle {
                 font-weight: 600;
                 overflow: elide;
             }
-            Rectangle {
-                height: 4px;
-                border-radius: 2px;
-                background: Theme.surface-3;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * clamp(Store.playback.progress, 0, 1);
-                    border-radius: 2px;
-                    background: Theme.accent;
-                }
+            ProgressLine {
+                value: Store.playback.progress;
             }
             HorizontalLayout {
                 Text {
@@ -217,16 +209,9 @@ component SoundDetails inherits VerticalLayout {
             width: 34px;
         }
         Rectangle {
-            Rectangle {
-                height: 4px;
-                border-radius: 2px;
-                background: Theme.surface-3;
-                Rectangle {
-                    x: 0;
-                    width: parent.width * clamp(Store.playback.progress, 0, 1);
-                    border-radius: 2px;
-                    background: Theme.accent;
-                }
+            ProgressLine {
+                y: (parent.height - self.height) / 2;
+                value: Store.playback.progress;
             }
         }
         Text {
@@ -627,7 +612,8 @@ component GeneralPanel inherits VerticalLayout {
                                 color: Theme.text-dim;
                                 font-size: 11px;
                                 vertical-alignment: center;
-                                horizontal-stretch: 0;
+                                horizontal-alignment: right;
+                                width: 36px;
                             }
                             IconButton {
                                 icon: "close";
