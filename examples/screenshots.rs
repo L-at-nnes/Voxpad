@@ -64,6 +64,8 @@ fn main() {
     actions.invoke_set_view_mode(2);
     actions.invoke_open_album("Classics".into());
     shot("album.png");
+    actions.invoke_close_album();
+    shot("albums.png");
 
     // 4. play all, on the Effects tag, with the queue filled
     actions.invoke_set_view_mode(0);
@@ -74,7 +76,14 @@ fn main() {
     session.on_event(Event::SoundPlayed(playing(&sounds[0], 1400, 2)));
     shot("play-all.png");
 
-    // 5. settings
+    // 5. a long sound: the playback bar along the bottom
+    actions.invoke_select_tag(0, "".into());
+    let mut long = playing(&sounds[1], 125_000, 3);
+    long.length_in_ms = 225_000;
+    session.on_event(Event::SoundPlayed(long));
+    shot("playbar.png");
+
+    // 6. settings
     store.set_is_windows(true);
     store.set_vb_ready(true);
     store.set_outputs(ModelRc::new(VecModel::from(vec![
