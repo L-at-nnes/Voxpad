@@ -15,11 +15,11 @@ component BoardButton inherits Rectangle {
     callback drag-delta(length);
     callback drag-end;
 
-    height: 56px;
+    height: 48px;
     opacity: root.lifted ? 0.45 : 1;
 
     if root.mark != 0: Rectangle {
-        y: root.mark == 1 ? -4px : parent.height + 1px;
+        y: root.mark == 1 ? -6px : parent.height + 1px;
         x: 10px;
         width: parent.width - 20px;
         height: 3px;
@@ -42,17 +42,17 @@ component BoardButton inherits Rectangle {
 
     // a ring set off from the face by the background colour, like a selected avatar
     Rectangle {
-        width: 56px;
-        height: 56px;
-        border-radius: 18px;
+        width: 52px;
+        height: 52px;
+        border-radius: 17px;
         border-width: 2px;
         border-color: root.board.active || root.tag-over ? Theme.accent : transparent;
         background: root.tag-over ? Theme.accent-soft : transparent;
 
         Rectangle {
-            width: 48px;
-            height: 48px;
-            border-radius: root.board.active || area.has-hover ? 16px : 14px;
+            width: root.board.active || root.tag-over ? 44px : 48px;
+            height: self.width;
+            border-radius: root.board.active || area.has-hover ? 15px : 14px;
             background: @linear-gradient(150deg, root.board.tint, root.board.tint2);
             clip: true;
             animate border-radius { duration: 180ms; easing: ease-out; }

@@ -233,7 +233,7 @@ fn the_window_renders_the_board_and_saves_a_picture() {
 
 // ---- drag and drop -----------------------------------------------------------------------
 // The geometry below is the 1600x900 layout: the board rail is 76 px wide with its first button
-// centred at y = 102 and a 68 px pitch; the tag rail starts at x = 76 with 50 px rows from y = 60.
+// centred at y = 98 and a 60 px pitch; the tag rail starts at x = 76 with 50 px rows from y = 60.
 
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{LogicalPosition, PhysicalSize};
@@ -296,7 +296,7 @@ fn dragging_a_board_down_the_rail_reorders_it() {
     let h = harness("drag_board");
     h.ui.window().set_size(PhysicalSize::new(1600, 900));
     assert_eq!(board_ids(&h), vec![0, 1, 2, 3]);
-    drag(&h, (38.0, 102.0), (38.0, 238.0));
+    drag(&h, (38.0, 98.0), (38.0, 218.0));
     assert_eq!(board_ids(&h), vec![1, 2, 0, 3]);
     // a drag is not a click: the board that was dragged did not become the active one by it
     assert_eq!(h.ui.global::<Store>().get_board_name(), "Stream");
@@ -306,8 +306,8 @@ fn dragging_a_board_down_the_rail_reorders_it() {
 fn a_plain_click_on_a_board_still_selects_it() {
     let h = harness("click_board");
     h.ui.window().set_size(PhysicalSize::new(1600, 900));
-    pointer(&h, press, 38.0, 170.0);
-    pointer(&h, release, 38.0, 170.0);
+    pointer(&h, press, 38.0, 158.0);
+    pointer(&h, release, 38.0, 158.0);
     assert_eq!(h.ui.global::<Store>().get_board_name(), "Games");
 }
 
@@ -333,10 +333,10 @@ fn dragging_a_tag_over_a_board_targets_that_board_and_clears_on_release() {
     let from = (180.0, 60.0 + 2.0 * 50.0 + 23.0);
     pointer(&h, press, from.0, from.1);
     pointer(&h, moved, 120.0, from.1);
-    pointer(&h, moved, 38.0, 170.0);
+    pointer(&h, moved, 38.0, 158.0);
     // the second board of the rail is under the pointer
     assert_eq!(store.get_drag_over_board(), 1);
-    pointer(&h, release, 38.0, 170.0);
+    pointer(&h, release, 38.0, 158.0);
     assert_eq!(store.get_drag_over_board(), -1);
     // the tag was handed to the move action: the tag's sounds are no longer all there
     // (the demo files do not exist, so nothing moves on disk, but the tag must not crash anything)
