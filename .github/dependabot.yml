@@ -1,0 +1,12 @@
+# Weekly update pull requests, so dependencies and CI actions do not silently go stale.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

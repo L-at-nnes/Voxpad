@@ -150,7 +150,7 @@ component SettingsDialog inherits Modal {
                 for o in Store.outputs: PickRow {
                     text: o.name;
                     selected: o.selected;
-                    note: o.is-default ? "system default" : "";
+                    note: o.missing ? "not connected" : o.is-default ? "system default" : "";
                     clicked => {
                         Actions.select-output(o.name);
                     }

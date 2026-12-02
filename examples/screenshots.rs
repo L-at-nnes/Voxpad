@@ -82,16 +82,19 @@ fn main() {
             name: "CABLE Input (VB-Audio Virtual Cable)".into(),
             selected: true,
             is_default: false,
+            missing: false,
         },
         OutputItem {
             name: "Speakers (Realtek Audio)".into(),
             selected: false,
             is_default: true,
+            missing: false,
         },
         OutputItem {
             name: "Headphones (USB Audio Device)".into(),
             selected: false,
             is_default: false,
+            missing: false,
         },
     ])));
     store.set_dialog(1);

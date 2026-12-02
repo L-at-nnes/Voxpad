@@ -63,6 +63,9 @@ export component MainWindow inherits Window {
 
     // Escape: leave whatever is open, innermost first
     FocusScope {
+        init => {
+            self.focus();
+        }
         key-pressed(event) => {
             if event.text == Key.Escape {
                 if Store.dialog != 0 {

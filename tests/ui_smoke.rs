@@ -367,3 +367,42 @@ fn output_devices_are_toggled_one_by_one_and_several_can_be_picked() {
     actions.invoke_select_output("CABLE".into());
     assert_eq!(outputs(&h), vec!["Headset"]);
 }
+
+#[test]
+fn an_unplugged_output_stays_listed_as_not_connected() {
+    let h = harness("missing_output");
+    h.ui.global::<Actions>()
+        .invoke_select_output("USB Interface".into());
+    let listed: Vec<_> =
+        h.ui.global::<Store>()
+            .get_outputs()
+            .iter()
+            .map(|o| (o.name.to_string(), o.selected, o.missing))
+            .collect();
+    assert!(listed.contains(&("USB Interface".to_string(), true, true)));
+}
+
+#[test]
+fn a_hotkey_capture_can_be_cancelled() {
+    let h = harness("cancel_capture");
+    let (store, actions) = (h.ui.global::<Store>(), h.ui.global::<Actions>());
+    actions.invoke_begin_hotkey(1);
+    assert!(store.get_capturing_hotkey());
+    actions.invoke_cancel_hotkey();
+    assert!(!store.get_capturing_hotkey());
+}
+
+#[test]
+fn escape_cancels_a_hotkey_capture() {
+    let h = harness("escape_capture");
+    h.ui.window().set_size(PhysicalSize::new(1600, 900));
+    let store = h.ui.global::<Store>();
+    h.ui.global::<Actions>().invoke_begin_hotkey(1);
+    assert!(store.get_capturing_hotkey());
+    let esc: slint::SharedString = slint::platform::Key::Escape.into();
+    h.ui.window()
+        .dispatch_event(WindowEvent::KeyPressed { text: esc.clone() });
+    h.ui.window()
+        .dispatch_event(WindowEvent::KeyReleased { text: esc });
+    assert!(!store.get_capturing_hotkey());
+}

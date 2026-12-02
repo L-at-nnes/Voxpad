@@ -33,4 +33,19 @@ pub fn init_logging() {
     }
     builder.init();
     log::info!("=== Voxpad starting, log file: {} ===", log_path.display());
+    log_panics();
+}
+
+/// A panic in a build without a console would otherwise vanish: with `panic = "abort"` the
+/// process just disappears. Write it to the log first, then let the default hook run.
+fn log_panics() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log::error!(
+            "panic: {info}
+{}",
+            std::backtrace::Backtrace::force_capture()
+        );
+        previous(info);
+    }));
 }

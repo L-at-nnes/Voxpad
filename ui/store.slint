@@ -46,6 +46,8 @@ export struct OutputItem {
     name: string,
     selected: bool,
     is-default: bool,
+    // chosen earlier but not plugged in right now: kept until the user unticks it
+    missing: bool,
 }
 
 export struct PlaybackInfo {

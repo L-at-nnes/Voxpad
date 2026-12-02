@@ -621,6 +621,17 @@ impl Session {
         store.set_is_windows(cfg!(windows));
         store.set_vb_ready(st.vb_ready);
         store.set_vb_installing(st.vb_installing);
+        // a device picked earlier but unplugged now stays listed, so the choice is not lost
+        let missing = s
+            .outputs
+            .iter()
+            .filter(|name| !st.outputs.iter().any(|o| &o.name == *name))
+            .map(|name| OutputItem {
+                name: name.clone().into(),
+                selected: true,
+                is_default: false,
+                missing: true,
+            });
         store.set_outputs(model(
             st.outputs
                 .iter()
@@ -628,7 +639,9 @@ impl Session {
                     name: o.name.clone().into(),
                     selected: s.outputs.contains(&o.name),
                     is_default: o.is_default,
+                    missing: false,
                 })
+                .chain(missing)
                 .collect(),
         ));
     }

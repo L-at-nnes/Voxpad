@@ -1,0 +1,11 @@
+# Keep line endings stable across Windows and Linux so diffs and reviews stay readable.
+* text=auto
+*.rs text eol=lf
+*.slint text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.ps1 text eol=crlf
+
+*.png binary
+*.ico binary
