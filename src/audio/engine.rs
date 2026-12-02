@@ -58,9 +58,6 @@ struct PlayingSoundHandle {
     control: Arc<PlaybackControl>,
     total_frames: u64,
     sample_rate: u32,
-    /// Dropping this stops the thread that owns the cpal streams (they're not `Send`, so they
-    /// live on a dedicated thread; this channel just signals it to tear down and exit).
-    _stop_tx: SyncSender<()>,
 }
 
 enum EngineEvent {
@@ -84,6 +81,11 @@ pub struct AudioEngine {
     /// map is just a transition (old sound faded out, new one still decoding), so no
     /// "all finished" event must be emitted — it would wipe the UI's bar for the new sound.
     pending_plays: AtomicU32,
+    /// One output stream per device, opened on first use and kept for the whole session: sounds
+    /// are mixed into it instead of opening (and closing) a stream for every play, which is
+    /// cheaper, lowers the latency and avoids the per-stream leak seen with Windows audio
+    /// enhancements.
+    mixers: Mutex<HashMap<String, Arc<Mixer>>>,
 }
 
 impl AudioEngine {
@@ -97,6 +99,7 @@ impl AudioEngine {
             event_tx,
             play_lock: Mutex::new(()),
             pending_plays: AtomicU32::new(0),
+            mixers: Mutex::new(HashMap::new()),
         });
 
         let worker = engine.clone();
@@ -133,6 +136,20 @@ impl AudioEngine {
     fn playing_lock(&self) -> std::sync::MutexGuard<'_, HashMap<u32, PlayingSoundHandle>> {
         self.playing.lock().unwrap_or_else(|e| e.into_inner())
     }
+    /// The open stream of `device`, opening it the first time (or again after it failed).
+    fn mixer_for(&self, device: &cpal::Device) -> Option<Arc<Mixer>> {
+        let name = device.name().ok()?;
+        let mut mixers = self.mixers.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(mixer) = mixers.get(&name) {
+            if !mixer.dead.load(Ordering::Relaxed) {
+                return Some(mixer.clone());
+            }
+        }
+        let mixer = Mixer::open(device.clone())?;
+        mixers.insert(name, mixer.clone());
+        Some(mixer)
+    }
+
     fn tab_active_lock(&self) -> std::sync::MutexGuard<'_, HashMap<u32, u32>> {
         self.tab_active.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -223,8 +240,6 @@ impl AudioEngine {
         control.repeat.store(repeat, Ordering::Relaxed);
 
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let (stop_tx, stop_rx) = sync_channel::<()>(1);
-        let (ready_tx, ready_rx) = sync_channel::<bool>(1);
 
         let local_device = devices::default_output_device()?;
         let local_name = local_device.name().ok();
@@ -241,73 +256,39 @@ impl AudioEngine {
             remote_devices.len()
         );
 
-        let thread_samples = samples.clone();
-        let thread_control = control.clone();
-        let thread_event_tx = self.event_tx.clone();
-        std::thread::spawn(move || {
-            let local_stream = build_stream(
-                &local_device,
-                thread_samples.clone(),
+        // the device has to be really open before the sound is announced as playing: one
+        // announced without any audio would sit in the bar until stopped by hand
+        let Some(local_mixer) = self.mixer_for(&local_device) else {
+            log::error!("play(id={id}): could not open the output device");
+            self.ctx.emit(Event::Error(ErrorCode::FailedToPlay));
+            return None;
+        };
+        let remote_mixers: Vec<Arc<Mixer>> = remote_devices
+            .iter()
+            .filter_map(|d| self.mixer_for(d))
+            .collect();
+
+        local_mixer.add(Voice::new(
+            samples.clone(),
+            sample_rate,
+            total_frames,
+            control.clone(),
+            true,
+            id,
+            self.event_tx.clone(),
+            local_mixer.rate,
+        ));
+        for mixer in &remote_mixers {
+            mixer.add(Voice::new(
+                samples.clone(),
                 sample_rate,
                 total_frames,
-                thread_control.clone(),
-                true,
+                control.clone(),
+                false,
                 id,
-                thread_event_tx,
-            );
-            let remote_streams: Vec<_> = remote_devices
-                .iter()
-                .filter_map(|d| {
-                    build_stream(
-                        d,
-                        thread_samples.clone(),
-                        sample_rate,
-                        total_frames,
-                        thread_control.clone(),
-                        false,
-                        id,
-                        sync_channel(1).0,
-                    )
-                })
-                .collect();
-
-            let mut opened = local_stream.is_some();
-            if !opened {
-                log::error!("play(id={id}): build_stream FAILED for the local device");
-            }
-
-            if let Some(s) = &local_stream {
-                if let Err(e) = s.play() {
-                    log::error!("play(id={id}): local_stream.play() FAILED: {e}");
-                    opened = false;
-                }
-            }
-            for s in &remote_streams {
-                let _ = s.play();
-            }
-            // tell `play` whether the sound is really audible before it is announced as playing
-            let _ = ready_tx.send(opened);
-            if !opened {
-                return;
-            }
-
-            // Block until told to stop; dropping the streams here (end of scope) stops audio.
-            let _ = stop_rx.recv();
-            log::info!("play(id={id}): playback thread exiting (streams torn down)");
-        });
-
-        // wait for the device to actually open: a sound announced as playing without any audio
-        // would sit in the bar until stopped by hand
-        match ready_rx.recv_timeout(Duration::from_secs(3)) {
-            Ok(true) => {}
-            Err(RecvTimeoutError::Timeout) => {
-                log::warn!("play(id={id}): the output device is slow to open, carrying on")
-            }
-            _ => {
-                log::error!("play(id={id}): could not open the output device");
-                self.ctx.emit(Event::Error(ErrorCode::FailedToPlay));
-                return None;
-            }
+                sync_channel(1).0,
+                mixer.rate,
+            ));
         }
 
         self.playing_lock().insert(
@@ -317,7 +298,6 @@ impl AudioEngine {
                 control: control.clone(),
                 total_frames,
                 sample_rate,
-                _stop_tx: stop_tx,
             },
         );
         self.tab_active_lock().insert(tab_id, id);
@@ -696,56 +676,175 @@ fn build_sinc_table(cutoff: f64) -> Vec<f32> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_stream(
-    device: &cpal::Device,
+/// A sound being played on one device: its position, fade and the flags it shares with the UI.
+struct Voice {
     samples: Arc<Vec<f32>>,
-    src_rate: u32,
     total_frames: u64,
+    ratio: f64,
+    sinc: Option<Vec<f32>>,
+    fade_frames: f64,
     control: Arc<PlaybackControl>,
     is_local: bool,
     id: u32,
     finished_tx: SyncSender<EngineEvent>,
+    cursor: f64,
+    fade_gain: f32,
+    seeking: bool,
+    stopping: bool,
+    stop_notified: bool,
+    done: bool,
+}
+
+impl Voice {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        samples: Arc<Vec<f32>>,
+        src_rate: u32,
+        total_frames: u64,
+        control: Arc<PlaybackControl>,
+        is_local: bool,
+        id: u32,
+        finished_tx: SyncSender<EngineEvent>,
+        device_rate: u32,
+    ) -> Self {
+        let ratio = src_rate as f64 / device_rate.max(1) as f64;
+        Voice {
+            samples,
+            total_frames,
+            ratio,
+            // only needed when the rates differ; at a matching rate frames are copied as-is
+            sinc: (src_rate != device_rate).then(|| build_sinc_table((1.0 / ratio).min(1.0))),
+            fade_frames: (FADE_MS / 1000.0 * device_rate.max(1) as f64).max(1.0),
+            control,
+            is_local,
+            id,
+            finished_tx,
+            cursor: 0.0,
+            fade_gain: 0.0,
+            seeking: false,
+            stopping: false,
+            stop_notified: false,
+            done: false,
+        }
+    }
+
+    fn render(&mut self, out: &mut [f32], channels: usize) {
+        self.done = run_callback(
+            out,
+            channels,
+            &self.samples,
+            self.total_frames,
+            self.ratio,
+            self.sinc.as_deref(),
+            self.fade_frames,
+            &self.control,
+            self.is_local,
+            self.id,
+            &self.finished_tx,
+            &mut self.cursor,
+            &mut self.fade_gain,
+            &mut self.seeking,
+            &mut self.stopping,
+            &mut self.stop_notified,
+        );
+    }
+}
+
+/// A device's output stream, open for the whole session. Voices are handed over through
+/// `pending` and mixed by the audio callback, which drops them when they end.
+struct Mixer {
+    pending: Arc<Mutex<Vec<Voice>>>,
+    /// Set when the stream reports an error (device unplugged): the next play reopens it.
+    dead: Arc<AtomicBool>,
+    rate: u32,
+    /// The stream is not `Send`, so it lives on its own thread; dropping this ends the thread.
+    _keep: SyncSender<()>,
+}
+
+impl Mixer {
+    fn open(device: cpal::Device) -> Option<Arc<Mixer>> {
+        let rate = device.default_output_config().ok()?.sample_rate().0;
+        let pending = Arc::new(Mutex::new(Vec::<Voice>::new()));
+        let dead = Arc::new(AtomicBool::new(false));
+        let (keep_tx, keep_rx) = sync_channel::<()>(1);
+        let (ready_tx, ready_rx) = sync_channel::<bool>(1);
+
+        let (thread_pending, thread_dead) = (pending.clone(), dead.clone());
+        std::thread::spawn(move || {
+            let stream = build_mixer_stream(&device, thread_pending, thread_dead);
+            let opened = match &stream {
+                Some(s) => match s.play() {
+                    Ok(()) => true,
+                    Err(e) => {
+                        log::error!("output stream: play() FAILED: {e}");
+                        false
+                    }
+                },
+                None => {
+                    log::error!("output stream: build FAILED");
+                    false
+                }
+            };
+            let _ = ready_tx.send(opened);
+            if opened {
+                // keeps the stream alive until the mixer is dropped
+                let _ = keep_rx.recv();
+            }
+        });
+
+        match ready_rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(true) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                log::warn!("the output device is slow to open, carrying on")
+            }
+            _ => return None,
+        }
+        Some(Arc::new(Mixer {
+            pending,
+            dead,
+            rate,
+            _keep: keep_tx,
+        }))
+    }
+
+    fn add(&self, voice: Voice) {
+        self.pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(voice);
+    }
+}
+
+fn build_mixer_stream(
+    device: &cpal::Device,
+    pending: Arc<Mutex<Vec<Voice>>>,
+    dead: Arc<AtomicBool>,
 ) -> Option<cpal::Stream> {
     let config = device.default_output_config().ok()?;
     let sample_format = config.sample_format();
     let stream_config: StreamConfig = config.into();
-    let device_channels = stream_config.channels as usize;
-    let device_rate = stream_config.sample_rate.0;
-    let ratio = src_rate as f64 / device_rate.max(1) as f64;
-    // Only needed when the rates differ; at a matching rate frames are copied through as-is.
-    let sinc = (src_rate != device_rate).then(|| build_sinc_table((1.0 / ratio).min(1.0)));
-    let fade_frames = (FADE_MS / 1000.0 * device_rate.max(1) as f64).max(1.0);
-
-    let err_fn = |e| log::error!("audio stream error: {e}");
+    let channels = stream_config.channels as usize;
+    let err_fn = move |e| {
+        log::error!("audio stream error: {e}");
+        dead.store(true, Ordering::Relaxed);
+    };
 
     macro_rules! build {
         ($sample_ty:ty) => {{
-            let mut cursor: f64 = 0.0;
-            let mut fade_gain: f32 = 0.0;
-            let mut seeking = false;
-            let mut stopping = false;
-            let mut stop_notified = false;
+            let mut voices: Vec<Voice> = Vec::new();
+            let mut voice_buf: Vec<f32> = Vec::new();
+            let mut mix: Vec<f32> = Vec::new();
             device
                 .build_output_stream(
                     &stream_config,
                     move |output: &mut [$sample_ty], _| {
-                        run_callback(
+                        mix_voices(
                             output,
-                            device_channels,
-                            &samples,
-                            total_frames,
-                            ratio,
-                            sinc.as_deref(),
-                            fade_frames,
-                            &control,
-                            is_local,
-                            id,
-                            &finished_tx,
-                            &mut cursor,
-                            &mut fade_gain,
-                            &mut seeking,
-                            &mut stopping,
-                            &mut stop_notified,
+                            channels,
+                            &pending,
+                            &mut voices,
+                            &mut voice_buf,
+                            &mut mix,
                         );
                     },
                     err_fn,
@@ -760,6 +859,40 @@ fn build_stream(
         SampleFormat::I16 => build!(i16),
         SampleFormat::U16 => build!(u16),
         _ => None,
+    }
+}
+
+/// The audio callback: adds up every voice of the device and writes the result.
+fn mix_voices<S: cpal::Sample + cpal::FromSample<f32>>(
+    output: &mut [S],
+    channels: usize,
+    pending: &Mutex<Vec<Voice>>,
+    voices: &mut Vec<Voice>,
+    voice_buf: &mut Vec<f32>,
+    mix: &mut Vec<f32>,
+) {
+    // a voice that is being handed over right now simply waits for the next callback
+    if let Ok(mut incoming) = pending.try_lock() {
+        voices.append(&mut incoming);
+    }
+    if voices.is_empty() {
+        for s in output.iter_mut() {
+            *s = S::from_sample(0.0f32);
+        }
+        return;
+    }
+    mix.clear();
+    mix.resize(output.len(), 0.0);
+    voice_buf.resize(output.len(), 0.0);
+    for voice in voices.iter_mut() {
+        voice.render(voice_buf, channels);
+        for (m, s) in mix.iter_mut().zip(voice_buf.iter()) {
+            *m += *s;
+        }
+    }
+    voices.retain(|v| !v.done);
+    for (o, m) in output.iter_mut().zip(mix.iter()) {
+        *o = S::from_sample(m.clamp(-1.0, 1.0));
     }
 }
 
@@ -781,7 +914,7 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
     seeking: &mut bool,
     stopping: &mut bool,
     stop_notified: &mut bool,
-) {
+) -> bool {
     // A stop request is honoured even while paused: the output is already silent, so there is
     // no fade to wait for, and without the notification the sound never leaves `playing`.
     if !*stopping && control.should_stop.load(Ordering::SeqCst) {
@@ -796,7 +929,7 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
             *stop_notified = true;
             let _ = finished_tx.try_send(EngineEvent::StopComplete(id));
         }
-        return;
+        return *stopping;
     }
     if !*stopping && !*seeking && control.should_seek.load(Ordering::SeqCst) {
         *seeking = true;
@@ -900,6 +1033,7 @@ fn run_callback<S: cpal::Sample + cpal::FromSample<f32>>(
             let _ = finished_tx.try_send(EngineEvent::Finished(id));
         }
     }
+    finished || (*stopping && *fade_gain <= 0.0)
 }
 
 #[cfg(test)]
@@ -1208,8 +1342,9 @@ mod tests {
         let control = Arc::new(PlaybackControl::new(1.0, 1.0));
         let (tx, rx) = sync_channel::<EngineEvent>(16);
 
-        let stream = build_stream(
-            &device,
+        let mixer = Mixer::open(device)
+            .expect("Mixer::open returned None — could not open the real output device");
+        mixer.add(Voice::new(
             samples,
             sample_rate,
             total_frames,
@@ -1217,11 +1352,8 @@ mod tests {
             true,
             99,
             tx,
-        )
-        .expect("build_stream returned None — could not open the real output device");
-        stream
-            .play()
-            .expect("failed to start the real output stream");
+            mixer.rate,
+        ));
 
         let got_finished = match rx.recv_timeout(std::time::Duration::from_secs(5)) {
             Ok(EngineEvent::Finished(id)) => {
@@ -1232,7 +1364,7 @@ mod tests {
             Err(_) => false,
         };
 
-        drop(stream);
+        drop(mixer);
         let _ = std::fs::remove_dir_all(&dir);
 
         assert!(
@@ -1242,5 +1374,39 @@ mod tests {
              timing (e.g. the callback never firing enough times, or firing on a cadence that \
              doesn't reach the end) rather than the finish-detection math itself"
         );
+    }
+
+    /// Two voices on one stream add up, and a voice that ends leaves the mix on its own.
+    #[test]
+    fn voices_add_up_and_leave_when_they_end() {
+        let pending = Mutex::new(Vec::<Voice>::new());
+        let (tx, _rx) = sync_channel::<EngineEvent>(16);
+        for id in [1, 2] {
+            let mut voice = Voice::new(
+                Arc::new(vec![0.25f32; 20]), // 10 stereo frames of 0.25
+                48_000,
+                10,
+                Arc::new(PlaybackControl::new(1.0, 1.0)),
+                true,
+                id,
+                tx.clone(),
+                48_000,
+            );
+            voice.fade_gain = 1.0; // already faded in
+            voice.fade_frames = 1.0;
+            pending.lock().unwrap().push(voice);
+        }
+        let (mut voices, mut voice_buf, mut mix) = (Vec::new(), Vec::new(), Vec::new());
+        let mut out = vec![0.0f32; 4]; // 2 frames
+        mix_voices(&mut out, 2, &pending, &mut voices, &mut voice_buf, &mut mix);
+        assert!(
+            out.iter().all(|s| (s - 0.5).abs() < 1e-6),
+            "two voices sum: {out:?}"
+        );
+        for _ in 0..10 {
+            mix_voices(&mut out, 2, &pending, &mut voices, &mut voice_buf, &mut mix);
+        }
+        assert!(voices.is_empty(), "ended voices are dropped");
+        assert!(out.iter().all(|s| *s == 0.0), "and the stream goes silent");
     }
 }

@@ -28,7 +28,7 @@ Voxpad is a single native Rust program. The interface is written in [Slint](http
 | `ctx.rs` | `Ctx`: the shared handle (state, audio engine, hotkeys) and the `Event` channel from the core to the UI (`SoundPlayed`, `SoundProgress`, `SoundFinished`, `SoundStopped`, `HotkeyReceived`, `Error`, ...). |
 | `commands/` | Plain functions the session calls, one module per concern (`boards`, `sounds`, `settings`, `hotkeys`, `system`, `windows_audio`). |
 | `player.rs` | Pure per-board playback bookkeeping: queue, history, shuffle, play all. Unit tested, no audio. |
-| `audio/engine.rs` | Playback. Decodes with [symphonia](https://github.com/pdeljanov/Symphonia), outputs with [cpal](https://github.com/RustAudio/cpal) to the default device and an optional second one, handles fades, pause, seek, loop and loudness normalization. |
+| `audio/engine.rs` | Playback. Decodes with [symphonia](https://github.com/pdeljanov/Symphonia), outputs with [cpal](https://github.com/RustAudio/cpal) to the default device and any extra ones through one stream per device that stays open for the whole session (sounds are mixed into it, nothing is opened per play), handles fades, pause, seek, loop and loudness normalization. |
 | `audio/analyze.rs`, `audio/devices.rs`, `audio/winsound.rs` | Duration and loudness measurement, device enumeration, Windows Core Audio plumbing for the VB-Cable setup. |
 | `hotkeys/` | `manager.rs` is the platform-independent matching and capture state machine; `windows.rs` feeds it from a low-level keyboard hook, `stub_platform.rs` covers other platforms. |
 | `metadata.rs`, `covers.rs` | Audio tags ([lofty](https://github.com/Serial-ATA/lofty-rs)); cover banners and thumbnails under `data/covers/<board id>/`. |
