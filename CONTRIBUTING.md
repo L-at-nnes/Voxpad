@@ -48,7 +48,7 @@ Common types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`.
 
 - Additional audio formats (symphonia features in `Cargo.toml`).
 - Linux polish (hotkeys and audio routing).
-- Drag and drop: reordering boards and tags, and dropping files onto the window.
+- Dragging sounds between boards and into the queue.
 
 ## License
 

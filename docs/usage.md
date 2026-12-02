@@ -2,7 +2,7 @@
 
 ## Soundboards
 
-The left rail lists your soundboards. `+` creates one. Right-click a board and use **Move up** or **Move down** to put it where you want; the order is saved. A board has a name and an optional cover; without a cover, a gradient is generated from its name so every board stays recognizable.
+The left rail lists your soundboards. `+` creates one. Drag a board up or down the rail to put it where you want, or right-click it and use **Move up** / **Move down**; the order is saved. A board has a name and an optional cover; without a cover, a gradient is generated from its name so every board stays recognizable.
 
 Right-click a board to delete it, or to **merge it into another soundboard**: pick the destination and a tag name (the board's name by default). Every sound moves there under that tag and the board is removed.
 
@@ -16,6 +16,7 @@ Pick any `.png`, `.jpg`, `.gif`, `.webp` or `.bmp` image. Voxpad stores a resize
 
 - **Import files** picks individual `.mp3`, `.wav` or `.flac` files.
 - **Import folder** imports every supported file in a folder.
+- **Drop** files or folders from your file manager onto the window: they are imported into the open board.
 - Imports are deduplicated by file content: importing the same folder twice never creates duplicates.
 - Once a board has imported folders, a **refresh** button appears next to *Import folder*. It re-scans those folders and adds only the new files.
 
@@ -53,12 +54,12 @@ The toolbar switches the current board between three views:
 
 ## Tags
 
-Add tags to a sound from its inspector or the right-click menu. The tag rail filters the board: *All*, *No tag* (sounds without any tag, updated live), then your tags. Shuffle and Play all stay within the active filter. Right-click a tag and use **Move up** or **Move down** to reorder the rail.
+Add tags to a sound from its inspector or the right-click menu. The tag rail filters the board: *All*, *No tag* (sounds without any tag, updated live), then your tags. Shuffle and Play all stay within the active filter. Drag a tag up or down to reorder the rail (or right-click it and use **Move up** / **Move down**).
 
 Right-click a tag for two actions that work across soundboards:
 
 - **Turn into a soundboard** asks for a name and moves the tag's sounds to a new board (same zoom, view and sort as the original). The tag is removed from the original board, and is not repeated on the moved sounds since the board now plays that role.
-- **Move to…** lists the other boards. Pick one to move the tag and all its sounds there. Dropping a tag from the rail onto a board in the left rail does the same.
+- **Move to…** lists the other boards. Pick one to move the tag and all its sounds there. Dragging a tag from the rail onto a board in the left rail does the same.
 
 Moving a tag moves the audio files too, so deleting a sound later still only touches Voxpad's own copy. If a file can't be moved, that sound stays where it was. A tag that already exists on the destination (whatever its case) is merged with it.
 
