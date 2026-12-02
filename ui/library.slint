@@ -63,13 +63,13 @@ export component ZoomDots inherits Rectangle {
 }
 
 export component TopBar inherits Rectangle {
-    height: 72px;
+    height: 68px;
 
     HorizontalLayout {
-        padding-left: 24px;
-        padding-right: 24px;
-        padding-top: 16px;
-        padding-bottom: 8px;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 14px;
+        padding-bottom: 14px;
         spacing: 12px;
 
         VxInput {
@@ -327,10 +327,10 @@ component SoundTile inherits Rectangle {
             border-width: root.s.selected || root.s.playing ? 2px : 0px;
             border-color: root.s.playing ? Theme.accent : Theme.text.with-alpha(0.7);
             Icon {
-                name: root.s.playing ? (root.s.paused ? "pause" : "play") : "music";
-                size: root.s.playing ? 30px : 32px;
+                name: root.s.playing ? (root.s.paused ? "pause" : "stop") : "music";
+                size: root.s.playing ? 26px : 32px;
                 filled: root.s.playing;
-                tint: root.s.playing ? Theme.text : #ffffff73;
+                tint: root.s.playing ? Theme.accent : #ffffff73;
             }
         }
         Text {
@@ -369,7 +369,7 @@ component SoundTile inherits Rectangle {
 }
 
 component SoundGrid inherits Rectangle {
-    property <length> gap: 18px;
+    property <length> gap: 16px;
     property <length> pad: 2px;
     property <length> min-tile: [112px, 128px, 150px, 174px, 208px, 256px][clamp(Store.zoom, 0, 5)];
     property <int> cols: max(1, ((self.width - 2 * self.pad - 12px + self.gap) / (self.min-tile + self.gap)).floor());
@@ -384,7 +384,7 @@ component SoundGrid inherits Rectangle {
 
     ListView {
         for row in Store.rows: Rectangle {
-            height: root.tile + 58px + root.gap;
+            height: root.tile + 58px + 22px;
             HorizontalLayout {
                 padding-left: root.pad;
                 padding-right: root.pad;
@@ -404,7 +404,7 @@ component SoundRowItem inherits Rectangle {
     in property <SoundItem> s;
     in property <bool> with-album: true;
 
-    height: 44px;
+    height: 37px;
     border-radius: Theme.radius-sm;
     background: root.s.selected ? Theme.accent-soft : area.has-hover ? Theme.surface : transparent;
 
@@ -415,7 +415,7 @@ component SoundRowItem inherits Rectangle {
         Rectangle {
             width: 18px;
             Icon {
-                name: root.s.playing ? (root.s.paused ? "pause" : "play") : "play";
+                name: root.s.playing && !root.s.paused ? "stop" : "play";
                 size: 13px;
                 filled: true;
                 tint: root.s.playing ? Theme.accent : (area.has-hover ? Theme.text : Theme.text-dim.with-alpha(0.5));
@@ -424,30 +424,29 @@ component SoundRowItem inherits Rectangle {
         Text {
             text: root.s.name;
             color: root.s.playing ? Theme.accent : Theme.text;
+            font-size: 13px;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
-            horizontal-stretch: 3;
-        }
-        if root.s.hotkey != "": Text {
-            text: root.s.hotkey;
-            color: Theme.accent;
-            font-size: 12px;
-            vertical-alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
         }
         if root.with-album: Text {
             text: root.s.album;
             color: Theme.text-dim;
+            font-size: 13px;
             vertical-alignment: center;
             overflow: elide;
-            horizontal-stretch: 2;
+            horizontal-alignment: left;
+            width: 260px;
         }
         Text {
             text: root.s.duration;
             color: Theme.text-dim;
+            font-size: 12px;
             vertical-alignment: center;
             horizontal-alignment: right;
-            width: 56px;
+            width: 84px;
         }
     }
 
@@ -465,36 +464,38 @@ component SoundRowItem inherits Rectangle {
 
 component SoundList inherits VerticalLayout {
     in property <bool> with-album: true;
-    spacing: 4px;
+    spacing: 0px;
     HorizontalLayout {
-        height: 30px;
+        height: 34px;
         padding-left: 46px;
         padding-right: 14px;
         spacing: 14px;
         Text {
             text: "NAME";
             color: Theme.text-dim;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
             vertical-alignment: center;
-            horizontal-stretch: 3;
+            horizontal-stretch: 1;
+            min-width: 0px;
         }
         if root.with-album: Text {
             text: "ALBUM";
             color: Theme.text-dim;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
             vertical-alignment: center;
-            horizontal-stretch: 2;
+            horizontal-alignment: left;
+            width: 260px;
         }
         Text {
             text: "DURATION";
             color: Theme.text-dim;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-alignment: right;
-            width: 56px;
+            width: 84px;
         }
     }
     ListView {
