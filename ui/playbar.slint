@@ -4,9 +4,13 @@ import { IconButton, VxSlider } from "widgets.slint";
 import { Store, Actions } from "store.slint";
 
 // Transport for long sounds (and shuffle): a bar along the bottom of the main column.
+// Three fixed columns: the controls stay centred whatever the title or the tags say.
 export component PlaybackBar inherits Rectangle {
     height: 72px;
     background: Theme.surface;
+
+    property <length> center-w: 420px;
+    property <length> side-w: max(0px, (self.width - self.center-w) / 2 - 40px);
 
     Rectangle {
         x: 0;
@@ -16,43 +20,42 @@ export component PlaybackBar inherits Rectangle {
         background: Theme.border;
     }
 
-    HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
-        spacing: 20px;
-
-        // cover and name
+    // cover and name
+    Rectangle {
+        x: 20px;
+        width: root.side-w;
+        height: parent.height;
         Rectangle {
-            horizontal-stretch: 1;
-            min-width: 0px;
-            HorizontalLayout {
-                spacing: 12px;
-                Rectangle {
-                    width: 38px;
-                    height: 38px;
-                    y: (parent.height - self.height) / 2;
-                    border-radius: Theme.radius-sm;
-                    background: @linear-gradient(150deg, Store.playback.tint, Store.playback.tint2);
-                    Icon {
-                        name: "music";
-                        size: 18px;
-                        tint: #ffffffb3;
-                    }
-                }
-                Text {
-                    text: Store.playback.name;
-                    color: Theme.text;
-                    font-size: 13px;
-                    font-weight: 500;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
+            x: 0;
+            width: 38px;
+            height: 38px;
+            border-radius: Theme.radius-sm;
+            background: @linear-gradient(150deg, Store.playback.tint, Store.playback.tint2);
+            Icon {
+                name: "music";
+                size: 18px;
+                tint: #ffffffb3;
             }
         }
+        Text {
+            x: 50px;
+            width: max(0px, parent.width - 50px);
+            height: parent.height;
+            text: Store.playback.name;
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
 
-        // controls over the progress line
+    // controls over the progress line
+    Rectangle {
+        x: (parent.width - root.center-w) / 2;
+        width: root.center-w;
+        height: parent.height;
         VerticalLayout {
-            width: 420px;
             padding-top: 8px;
             padding-bottom: 8px;
             spacing: 4px;
@@ -116,6 +119,7 @@ export component PlaybackBar inherits Rectangle {
                 }
                 VxSlider {
                     value: Store.playback.progress;
+                    snap: Store.playback.restart;
                     minimum: 0;
                     maximum: 1;
                     released(v) => {
@@ -131,11 +135,14 @@ export component PlaybackBar inherits Rectangle {
                 }
             }
         }
+    }
 
-        // the file's tags
+    // the file's tags
+    Rectangle {
+        x: parent.width - 20px - root.side-w;
+        width: root.side-w;
+        height: parent.height;
         VerticalLayout {
-            horizontal-stretch: 1;
-            min-width: 0px;
             alignment: center;
             spacing: 1px;
             Text {
