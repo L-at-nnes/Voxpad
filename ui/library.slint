@@ -72,20 +72,44 @@ export component TopBar inherits Rectangle {
         padding-bottom: 14px;
         spacing: 12px;
 
-        VxInput {
-            border-radius: 20px;
-            icon: "search";
-            placeholder: "Search sounds";
+        Rectangle {
             preferred-width: 460px;
             max-width: 460px;
             horizontal-stretch: 0;
-            text <=> Store.search;
-            edited(text) => {
-                Actions.search-changed(text);
+            VxInput {
+                width: 100%;
+                height: 100%;
+                border-radius: 20px;
+                icon: "search";
+                placeholder: "Search sounds";
+                text <=> Store.search;
+                edited(text) => {
+                    Actions.search-changed(text);
+                }
+                escaped => {
+                    Store.search = "";
+                    Actions.search-changed("");
+                }
             }
-            escaped => {
-                Store.search = "";
-                Actions.search-changed("");
+            if Store.search != "": Rectangle {
+                x: parent.width - self.width - 8px;
+                y: (parent.height - self.height) / 2;
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: clear-area.has-hover ? Theme.surface-3 : transparent;
+                Icon {
+                    name: "close";
+                    size: 14px;
+                    tint: Theme.text-dim;
+                }
+                clear-area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Store.search = "";
+                        Actions.search-changed("");
+                    }
+                }
             }
         }
 
@@ -172,6 +196,11 @@ export component Banner inherits Rectangle {
         source: Store.cover;
         image-fit: contain;
     }
+    TouchArea {
+        clicked => {
+            Actions.select-sound(-1);
+        }
+    }
     // keeps the title legible over any cover
     Rectangle {
         y: parent.height * 0.35;
@@ -218,18 +247,18 @@ export component Banner inherits Rectangle {
                         Actions.import-folder();
                     }
                 }
+                if Store.has-folders: VxButton {
+                    icon: "refresh";
+                    pad-x: 10px;
+                    clicked => {
+                        Actions.refresh-folders();
+                    }
+                }
                 VxButton {
                     text: "Cover";
                     icon: "image";
                     clicked => {
                         Actions.set-cover(Actions.pick-image());
-                    }
-                }
-                if Store.has-cover: VxButton {
-                    icon: "close";
-                    pad-x: 10px;
-                    clicked => {
-                        Actions.remove-cover();
                     }
                 }
             }
@@ -339,6 +368,7 @@ component SoundTile inherits Rectangle {
                 width: parent.width - 20px;
                 track: #00000066;
                 value: Store.playback.progress;
+                snap: Store.playback.restart;
             }
         }
         Text {
