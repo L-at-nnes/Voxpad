@@ -37,6 +37,7 @@ export component VxButton inherits Rectangle {
             color: root.ink;
             font-weight: 700;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -241,6 +242,7 @@ export component VxInput inherits Rectangle {
                 text <=> root.text;
                 color: Theme.text;
                 font-size: 13px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 single-line: true;
                 selection-background-color: Theme.accent.with-alpha(0.4);
                 selection-foreground-color: Theme.text;
@@ -263,6 +265,7 @@ export component VxInput inherits Rectangle {
                 text: root.placeholder;
                 color: Theme.text-dim;
                 font-size: 13px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 vertical-alignment: center;
                 horizontal-alignment: left;
                 width: 100%;
@@ -327,6 +330,7 @@ export component VxMenuItem inherits Rectangle {
             text: root.text;
             color: root.danger ? Theme.danger : Theme.text;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
@@ -343,6 +347,7 @@ export component VxMenuItem inherits Rectangle {
 export component VxMenuLabel inherits Text {
     color: Theme.text-dim;
     font-size: 11px * Theme.font-scale;
+    line-height-factor: Theme.line-height;
     font-weight: 700;
     letter-spacing: 1px;
     height: 26px;
@@ -372,6 +377,7 @@ export component Chip inherits Rectangle {
             text: root.text;
             color: root.active ? Theme.accent : root.large ? Theme.text-dim : Theme.text;
             font-size: root.large ? 13px * Theme.font-scale : 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: root.large ? 600 : 700;
             vertical-alignment: center;
         }
@@ -434,6 +440,7 @@ export component Modal inherits Rectangle {
                     text: root.title;
                     color: Theme.text;
                     font-size: 17px * Theme.font-scale;
+                    line-height-factor: Theme.line-height;
                     font-weight: 700;
                     vertical-alignment: center;
                 }
@@ -454,5 +461,6 @@ export component Modal inherits Rectangle {
 export component SectionLabel inherits Text {
     color: Theme.text-dim;
     font-size: 11px * Theme.font-scale;
+    line-height-factor: Theme.line-height;
     font-weight: 700;
 }

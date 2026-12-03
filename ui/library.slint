@@ -218,12 +218,14 @@ export component Banner inherits Rectangle {
                 text: Store.board-count;
                 color: #ffffffd9;
                 font-size: 12px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 700;
             }
             Text {
                 text: Store.board-name;
                 color: #ffffff;
                 font-size: 46px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 800;
                 overflow: elide;
             }
@@ -291,6 +293,7 @@ component HotkeyChip inherits Rectangle {
             text: root.text != "" ? root.text : "Add keybind";
             color: root.text != "" ? Theme.accent : Theme.text-dim;
             font-size: 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -356,6 +359,7 @@ component SoundTile inherits Rectangle {
             text: root.s.name;
             color: root.s.playing ? Theme.accent : Theme.text;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             horizontal-alignment: center;
             wrap: word-wrap;
@@ -456,6 +460,7 @@ component SoundRowItem inherits Rectangle {
             text: root.s.name;
             color: Theme.text;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
@@ -466,6 +471,7 @@ component SoundRowItem inherits Rectangle {
             text: root.s.album;
             color: Theme.text-dim;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             vertical-alignment: center;
             overflow: elide;
             horizontal-alignment: left;
@@ -475,6 +481,7 @@ component SoundRowItem inherits Rectangle {
             text: root.s.duration;
             color: Theme.text-dim;
             font-size: 12px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             vertical-alignment: center;
             horizontal-alignment: right;
             width: 84px;
@@ -515,6 +522,7 @@ component SoundList inherits VerticalLayout {
             text: "NAME";
             color: Theme.text-dim;
             font-size: 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -524,6 +532,7 @@ component SoundList inherits VerticalLayout {
             text: "ALBUM";
             color: Theme.text-dim;
             font-size: 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-alignment: left;
@@ -533,6 +542,7 @@ component SoundList inherits VerticalLayout {
             text: "DURATION";
             color: Theme.text-dim;
             font-size: 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-alignment: right;
@@ -568,6 +578,7 @@ component AlbumTile inherits Rectangle {
             text: root.album.name;
             color: Theme.text;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 700;
             horizontal-alignment: center;
             wrap: word-wrap;
@@ -579,6 +590,7 @@ component AlbumTile inherits Rectangle {
             text: root.album.tracks;
             color: Theme.text-dim;
             font-size: 11px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             horizontal-alignment: center;
         }
     }
@@ -673,6 +685,7 @@ component AlbumView inherits VerticalLayout {
                 text: Store.open-album;
                 color: Theme.text;
                 font-size: 17px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 700;
                 overflow: elide;
             }
@@ -680,6 +693,7 @@ component AlbumView inherits VerticalLayout {
                 text: Store.album-tracks;
                 color: Theme.text-dim;
                 font-size: 12px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
             }
         }
         Rectangle {
@@ -733,6 +747,7 @@ component EmptyState inherits VerticalLayout {
         text: root.title;
         color: Theme.text;
         font-size: 18px * Theme.font-scale;
+        line-height-factor: Theme.line-height;
         font-weight: 700;
         horizontal-alignment: center;
     }

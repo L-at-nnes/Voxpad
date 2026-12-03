@@ -8,6 +8,7 @@ import { ScrollView } from "std-widgets.slint";
 component Hint inherits Text {
     color: Theme.text-dim;
     font-size: 12px * Theme.font-scale;
+    line-height-factor: Theme.line-height;
     wrap: word-wrap;
 }
 
@@ -74,6 +75,7 @@ component PickRow inherits Rectangle {
             text: root.note;
             color: Theme.text-dim;
             font-size: 12px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             vertical-alignment: center;
             horizontal-stretch: 0;
         }

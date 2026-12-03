@@ -32,6 +32,9 @@ export global Theme {
 
     // the user's text size (1.0 = 100%), set from the settings
     in-out property <float> font-scale: 1.0;
+    // the old web UI set line-height 1.45; Slint's factor is relative to the font's natural
+    // line height (~1.33), so 1.09 gives the same row heights
+    out property <float> line-height: 1.09;
     out property <length> font-size: 14px * self.font-scale;
     out property <length> font-size-sm: 12px * self.font-scale;
     // room for a sound's name under its tile: two lines

@@ -68,6 +68,7 @@ component BoardButton inherits Rectangle {
                 text: root.board.initials;
                 color: #fffffff2;
                 font-size: 16px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 700;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -172,6 +173,7 @@ export component BoardRail inherits Rectangle {
                     text: "V";
                     color: oklch(0.18, 0.02, 320);
                     font-size: 22px * Theme.font-scale;
+                    line-height-factor: Theme.line-height;
                     font-weight: 800;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -300,6 +302,7 @@ component TagRow inherits Rectangle {
             text: root.tag.kind == 0 ? "All" : root.tag.kind == 1 ? "No tag" : root.tag.name;
             color: root.tag.active ? Theme.accent : area.has-hover ? Theme.text : Theme.text-dim;
             font-size: 16px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
@@ -309,6 +312,7 @@ component TagRow inherits Rectangle {
             color: root.tag.active ? Theme.accent : Theme.text-dim;
             opacity: 0.75;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             vertical-alignment: center;
             horizontal-alignment: right;
             horizontal-stretch: 0;
@@ -418,6 +422,7 @@ component TagRow inherits Rectangle {
                 text: "Delete?";
                 color: Theme.danger;
                 font-size: 13px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 vertical-alignment: center;
             }
             if root.confirming: TagAction {
@@ -466,6 +471,7 @@ export component TagRail inherits Rectangle {
                 text: "TAGS";
                 color: Theme.text-dim;
                 font-size: 12px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 700;
                 letter-spacing: 1px;
                 vertical-alignment: center;

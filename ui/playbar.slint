@@ -45,6 +45,7 @@ export component PlaybackBar inherits Rectangle {
             text: Store.playback.name;
             color: Theme.text;
             font-size: 13px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
             font-weight: 600;
             vertical-alignment: top;
             wrap: word-wrap;
@@ -115,6 +116,7 @@ export component PlaybackBar inherits Rectangle {
                     text: Store.playback.position;
                     color: Theme.text-dim;
                     font-size: 11px * Theme.font-scale;
+                    line-height-factor: Theme.line-height;
                     vertical-alignment: center;
                     horizontal-alignment: right;
                     width: 40px;
@@ -132,6 +134,7 @@ export component PlaybackBar inherits Rectangle {
                     text: Store.playback.remaining;
                     color: Theme.accent;
                     font-size: 11px * Theme.font-scale;
+                    line-height-factor: Theme.line-height;
                     vertical-alignment: center;
                     width: 46px;
                 }
@@ -151,6 +154,7 @@ export component PlaybackBar inherits Rectangle {
                 text: Store.playback.artist;
                 color: Theme.text;
                 font-size: 13px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 font-weight: 700;
                 horizontal-alignment: right;
                 overflow: elide;
@@ -159,6 +163,7 @@ export component PlaybackBar inherits Rectangle {
                 text: Store.playback.album;
                 color: Theme.text-dim;
                 font-size: 12px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 horizontal-alignment: right;
                 overflow: elide;
             }
@@ -166,6 +171,7 @@ export component PlaybackBar inherits Rectangle {
                 text: Store.playback.extra;
                 color: Theme.text-dim;
                 font-size: 11px * Theme.font-scale;
+                line-height-factor: Theme.line-height;
                 horizontal-alignment: right;
                 overflow: elide;
             }
