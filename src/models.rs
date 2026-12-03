@@ -218,7 +218,7 @@ impl Default for Settings {
             launch_on_startup: false,
             grid_zoom: 2,
             play_all_shuffle: false,
-            text_scale: 110,
+            text_scale: 100,
         }
     }
 }
