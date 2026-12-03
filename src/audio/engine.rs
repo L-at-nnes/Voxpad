@@ -763,7 +763,7 @@ struct Mixer {
 
 impl Mixer {
     fn open(device: cpal::Device) -> Option<Arc<Mixer>> {
-        let rate = device.default_output_config().ok()?.sample_rate().0;
+        let rate = device.default_output_config().ok()?.sample_rate();
         let pending = Arc::new(Mutex::new(Vec::<Voice>::new()));
         let dead = Arc::new(AtomicBool::new(false));
         let (keep_tx, keep_rx) = sync_channel::<()>(1);
@@ -836,7 +836,7 @@ fn build_mixer_stream(
             let mut mix: Vec<f32> = Vec::new();
             device
                 .build_output_stream(
-                    &stream_config,
+                    stream_config,
                     move |output: &mut [$sample_ty], _| {
                         mix_voices(
                             output,
