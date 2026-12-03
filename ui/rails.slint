@@ -272,7 +272,7 @@ component TagRow inherits Rectangle {
     property <bool> panel-hover: false;
     property <bool> show-actions: root.tag.kind == 2 && (area.has-hover || root.panel-hover || root.confirming);
 
-    height: 46px;
+    height: 47px;
     opacity: root.lifted ? 0.45 : 1;
     border-radius: Theme.radius-sm;
     background: root.tag.active ? Theme.accent-soft : area.has-hover ? Theme.surface-2 : transparent;
