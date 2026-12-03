@@ -1,12 +1,24 @@
-# Weekly update pull requests, so dependencies and CI actions do not silently go stale.
+# Monthly grouped update pull requests, so dependencies and CI actions do not silently go stale.
 version: 2
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      cargo:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "lofty"
+      - dependency-name: "symphonia"
+      - dependency-name: "rfd"
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
