@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path VoxPad-Portable -DestinationPath "VoxPad-${{ github.ref_name }}-windows-x64-portable.zip"
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: VoxPad-*-windows-x64-portable.zip
           generate_release_notes: true
