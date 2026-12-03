@@ -9,14 +9,14 @@ pub fn list_output_devices() -> Vec<Output> {
     let host = cpal::default_host();
     let default_name = host
         .default_output_device()
-        .and_then(|d| d.name().ok())
+        .and_then(|d| device_name(&d))
         .unwrap_or_default();
 
     let mut devices: Vec<Output> = host
         .output_devices()
         .map(|iter| {
             iter.filter_map(|d| {
-                let name = d.name().ok()?;
+                let name = device_name(&d)?;
                 Some(Output {
                     is_default: name == default_name,
                     application: String::new(),
@@ -41,11 +41,16 @@ pub fn list_output_devices() -> Vec<Output> {
     devices
 }
 
+/// cpal 0.18 dropped `DeviceTrait::name`; the name now lives in the device description.
+pub fn device_name(device: &cpal::Device) -> Option<String> {
+    device.description().ok().map(|d| d.name().to_string())
+}
+
 pub fn find_output_device(name: &str) -> Option<cpal::Device> {
     let host = cpal::default_host();
     host.output_devices()
         .ok()?
-        .find(|d| d.name().map(|n| n == name).unwrap_or(false))
+        .find(|d| device_name(d).as_deref() == Some(name))
 }
 
 /// The extra outputs to feed: the ones the user picked, once each, minus the local device

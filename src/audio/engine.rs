@@ -138,7 +138,7 @@ impl AudioEngine {
     }
     /// The open stream of `device`, opening it the first time (or again after it failed).
     fn mixer_for(&self, device: &cpal::Device) -> Option<Arc<Mixer>> {
-        let name = device.name().ok()?;
+        let name = devices::device_name(device)?;
         let mut mixers = self.mixers.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(mixer) = mixers.get(&name) {
             if !mixer.dead.load(Ordering::Relaxed) {
@@ -242,7 +242,7 @@ impl AudioEngine {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
 
         let local_device = devices::default_output_device()?;
-        let local_name = local_device.name().ok();
+        let local_name = devices::device_name(&local_device);
         let remote_devices: Vec<cpal::Device> =
             devices::remote_targets(local_name.as_deref(), &settings.outputs)
                 .into_iter()
