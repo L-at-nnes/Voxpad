@@ -1,4 +1,5 @@
 pub mod analyze;
+pub mod apps;
 pub mod devices;
 pub mod engine;
 pub mod live;
