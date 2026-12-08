@@ -1,4 +1,5 @@
 use crate::audio::devices;
+use crate::audio::live::{LiveError, LiveRelay};
 use crate::ctx::{Ctx, Event};
 use crate::models::{ErrorCode, PlayingSound, Settings, Sound};
 use cpal::traits::{DeviceTrait, StreamTrait};
@@ -86,6 +87,9 @@ pub struct AudioEngine {
     /// cheaper, lowers the latency and avoids the per-stream leak seen with Windows audio
     /// enhancements.
     mixers: Mutex<HashMap<String, Arc<Mixer>>>,
+    /// Live mode: while it runs, the PC's whole sound (this app's included) is relayed to the
+    /// extra outputs.
+    live: Mutex<Option<LiveRelay>>,
 }
 
 impl AudioEngine {
@@ -100,6 +104,7 @@ impl AudioEngine {
             play_lock: Mutex::new(()),
             pending_plays: AtomicU32::new(0),
             mixers: Mutex::new(HashMap::new()),
+            live: Mutex::new(None),
         });
 
         let worker = engine.clone();
@@ -243,9 +248,12 @@ impl AudioEngine {
 
         let local_device = devices::default_output_device()?;
         let local_name = devices::device_name(&local_device);
+        // the outputs live mode feeds already receive this sound through the PC's sound
+        let relayed = self.live_targets();
         let remote_devices: Vec<cpal::Device> =
             devices::remote_targets(local_name.as_deref(), &settings.outputs)
                 .into_iter()
+                .filter(|name| !relayed.iter().any(|r| r == name))
                 .filter_map(devices::find_output_device)
                 .collect();
 
@@ -461,6 +469,47 @@ impl AudioEngine {
                 .remote_volume_bits
                 .store(remote.to_bits(), Ordering::Relaxed);
         }
+    }
+
+    fn live_lock(&self) -> std::sync::MutexGuard<'_, Option<LiveRelay>> {
+        self.live.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Starts relaying the PC's sound to the outputs picked in the settings.
+    pub fn start_live(&self, settings: &Settings) -> Result<(), LiveError> {
+        let source = devices::default_output_device().ok_or(LiveError::CaptureFailed)?;
+        let local_name = devices::device_name(&source);
+        let targets: Vec<(cpal::Device, String)> =
+            devices::remote_targets(local_name.as_deref(), &settings.outputs)
+                .into_iter()
+                .filter_map(|name| Some((devices::find_output_device(name)?, name.to_string())))
+                .collect();
+        if targets.is_empty() {
+            return Err(LiveError::NoTarget);
+        }
+        let mut live = self.live_lock();
+        // the old relay is released first: two of them would double the sound
+        *live = None;
+        *live = Some(LiveRelay::start(source, targets)?);
+        Ok(())
+    }
+
+    pub fn stop_live(&self) {
+        *self.live_lock() = None;
+    }
+
+    /// The loudness since the last call and whether the relay still works; `None` when off.
+    pub fn live_status(&self) -> Option<(f32, bool)> {
+        self.live_lock()
+            .as_ref()
+            .map(|live| (live.take_level(), live.is_alive()))
+    }
+
+    fn live_targets(&self) -> Vec<String> {
+        self.live_lock()
+            .as_ref()
+            .map(|live| live.targets().to_vec())
+            .unwrap_or_default()
     }
 
     pub fn is_playing(&self) -> bool {
