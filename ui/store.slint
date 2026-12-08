@@ -53,6 +53,14 @@ export struct OutputItem {
     missing: bool,
 }
 
+// a program offered to leave out of live mode
+export struct LiveAppItem {
+    name: string,
+    excluded: bool,
+    // it is making sound right now
+    playing: bool,
+}
+
 export struct QueueItem {
     name: string,
     duration: string,
@@ -166,7 +174,7 @@ export global Store {
     in property <int> settings-capture;
 
     // --- dialogs: 0 none, 1 settings, 2 new board, 3 merge board, 4 manage sound tags,
-    // 5 tag to board, 6 delete board, 7 rename tag, 8 move tag, 9 about
+    // 5 tag to board, 6 delete board, 7 rename tag, 8 move tag, 9 about, 10 programs left out of live mode
     in-out property <int> dialog;
     in-out property <int> dialog-id;
     in-out property <string> dialog-text;
@@ -178,6 +186,9 @@ export global Store {
     // bars of the rail button
     in property <bool> live-on;
     in property <float> live-level;
+    in property <[LiveAppItem]> live-apps;
+    in property <int> live-excluded-count;
+    in-out property <string> live-app-search;
 }
 
 export global Actions {
@@ -263,4 +274,9 @@ export global Actions {
 
     // live mode
     callback toggle-live;
+    callback open-live-apps;
+    callback toggle-live-app(string);
+    callback add-live-app;
+    callback refresh-live-apps;
+    callback search-live-apps(string);
 }

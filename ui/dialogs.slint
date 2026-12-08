@@ -88,6 +88,59 @@ component PickRow inherits Rectangle {
     }
 }
 
+// one row of a pick-several list
+component CheckRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <string> note;
+    callback clicked;
+    height: 38px;
+    border-radius: Theme.radius-sm;
+    background: root.checked ? Theme.accent-soft : area.has-hover ? Theme.surface-2 : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Rectangle {
+            width: 16px;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 4px;
+                border-width: 2px;
+                border-color: root.checked ? Theme.accent : Theme.text-dim;
+                background: root.checked ? Theme.accent : transparent;
+                Icon {
+                    name: "check";
+                    size: 11px;
+                    tint: Theme.on-accent;
+                    visible: root.checked;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.note != "": Text {
+            text: root.note;
+            color: Theme.text-dim;
+            font-size: 12px * Theme.font-scale;
+            line-height-factor: Theme.line-height;
+            vertical-alignment: center;
+            horizontal-stretch: 0;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 component ToggleSetting inherits HorizontalLayout {
     in property <string> title;
     in property <string> body;
@@ -203,6 +256,28 @@ component SettingsDialog inherits Modal {
                                     Actions.install-vb();
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            if Store.is-windows: VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Live mode";
+                    color: Theme.text;
+                    font-weight: 700;
+                }
+                Hint {
+                    text: "The Live button at the bottom of the rail sends everything the PC plays to the virtual microphone. Leave your voice chat out of it, or your friends hear themselves.";
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    VxButton {
+                        icon: "settings";
+                        text: Store.live-excluded-count == 0 ? "Choose programs to leave out" : "Programs left out (" + Store.live-excluded-count + ")";
+                        clicked => {
+                            Actions.open-live-apps();
                         }
                     }
                 }
@@ -602,6 +677,75 @@ component DeleteBoardDialog inherits Modal {
     }
 }
 
+component LiveAppsDialog inherits Modal {
+    title: "Programs left out of live mode";
+    panel-width: 560px;
+    close => {
+        Store.dialog = 0;
+    }
+    init => {
+        search.focus-input();
+    }
+
+    Hint {
+        text: "Live mode sends the sound of every program to the virtual microphone, except the ticked ones. Tick your voice chat (Discord, Fluxer…) so the people you talk to do not hear themselves back.";
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        search := VxInput {
+            icon: "search";
+            placeholder: "Search programs…";
+            text <=> Store.live-app-search;
+            edited(text) => {
+                Actions.search-live-apps(text);
+            }
+            escaped => {
+                Store.live-app-search = "";
+                Actions.search-live-apps("");
+            }
+        }
+        IconButton {
+            icon: "refresh";
+            size: 38px;
+            icon-size: 16px;
+            clicked => {
+                Actions.refresh-live-apps();
+            }
+        }
+        VxButton {
+            icon: "plus";
+            text: "Add program…";
+            clicked => {
+                Actions.add-live-app();
+            }
+        }
+    }
+    ScrollView {
+        height: 320px;
+        VerticalLayout {
+            spacing: 2px;
+            padding-right: 14px;
+            for app in Store.live-apps: CheckRow {
+                text: app.name;
+                checked: app.excluded;
+                note: app.playing ? "playing sound" : "";
+                clicked => {
+                    Actions.toggle-live-app(app.name);
+                }
+            }
+            if Store.live-apps.length == 0: Hint {
+                text: "No program found.";
+            }
+        }
+    }
+    Footer {
+        confirm-text: "Done";
+        confirm => {
+            Store.dialog = 0;
+        }
+    }
+}
+
 export component Dialogs inherits Rectangle {
     if Store.dialog == 1: SettingsDialog { }
     if Store.dialog == 2: NewBoardDialog { }
@@ -611,4 +755,5 @@ export component Dialogs inherits Rectangle {
     if Store.dialog == 6: DeleteBoardDialog { }
     if Store.dialog == 7: TagNameDialog { }
     if Store.dialog == 8: MoveTagDialog { }
+    if Store.dialog == 10: LiveAppsDialog { }
 }

@@ -148,6 +148,8 @@ component LiveButton inherits Rectangle {
     in property <bool> on;
     in property <float> level;
     callback clicked;
+    // right click: the programs left out
+    callback secondary-clicked;
 
     property <[float]> rest: [0.35, 0.65, 1.0, 0.65, 0.35];
     property <[float]> speed: [0.011, 0.017, 0.013, 0.019, 0.015];
@@ -184,6 +186,11 @@ component LiveButton inherits Rectangle {
             mouse-cursor: pointer;
             clicked => {
                 root.clicked();
+            }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                    root.secondary-clicked();
+                }
             }
         }
     }
@@ -294,6 +301,9 @@ export component BoardRail inherits Rectangle {
             level: Store.live-level;
             clicked => {
                 Actions.toggle-live();
+            }
+            secondary-clicked => {
+                Actions.open-live-apps();
             }
         }
     }

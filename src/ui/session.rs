@@ -6,9 +6,10 @@ use super::convert::{
     board_colors, edge_colors, format_duration, initials, sound_colors, sound_count, track_count,
 };
 use super::{
-    Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, QueueItem, SoundItem,
-    SoundRow, Store, TagItem,
+    Actions, AlbumItem, BoardItem, LiveAppItem, MainWindow, OutputItem, PlaybackInfo, QueueItem,
+    SoundItem, SoundRow, Store, TagItem,
 };
+use crate::audio::apps::{self, AppInfo};
 use crate::audio::live::LiveError;
 use crate::commands::{boards, hotkeys as hotkey_cmd, settings as settings_cmd, sounds, system};
 use crate::ctx::{Ctx, Event};
@@ -81,6 +82,11 @@ struct State {
     live_busy: bool,
     /// The smoothed loudness shown by the live button.
     live_level: f32,
+    /// A change came in while live mode was starting: it is restarted once up.
+    live_dirty: bool,
+    /// The running programs offered by the live mode dialog, and what is typed in its search.
+    live_apps: Vec<AppInfo>,
+    live_app_search: String,
 }
 
 pub struct Session {
@@ -199,6 +205,9 @@ impl Session {
                 live: false,
                 live_busy: false,
                 live_level: 0.0,
+                live_dirty: false,
+                live_apps: Vec::new(),
+                live_app_search: String::new(),
             }),
             player: RefCell::new(Player::default()),
             toast_timer: slint::Timer::default(),
@@ -739,6 +748,7 @@ impl Session {
         store.set_settings_capture(if st.capture == Capture::Stop { 1 } else { 0 });
         store.set_capturing_hotkey(matches!(st.capture, Capture::Sound(_)));
         store.set_is_windows(cfg!(windows));
+        store.set_live_excluded_count(s.live_excluded.len() as i32);
         store.set_vb_ready(st.vb_ready);
         store.set_vb_installing(st.vb_installing);
         // a device picked earlier but unplugged now stays listed, so the choice is not lost
@@ -1139,13 +1149,18 @@ impl Session {
                     x.outputs.push(name.to_string());
                 }
             });
-            // live mode follows the new choice
-            if s.st.borrow().live {
-                s.stop_live(None);
-                s.toggle_live();
-            }
+            s.restart_live();
         });
         on!(on_toggle_live, |s| s.toggle_live());
+        on!(on_open_live_apps, |s| s.open_live_apps());
+        on!(on_toggle_live_app, |s, name| s
+            .toggle_live_app(name.as_str()));
+        on!(on_add_live_app, |s| s.add_live_app());
+        on!(on_refresh_live_apps, |s| s.refresh_live_apps());
+        on!(on_search_live_apps, |s, text| {
+            s.st.borrow_mut().live_app_search = text.to_string();
+            s.rebuild_live_apps();
+        });
         on!(on_refresh_outputs, |s| s.refresh_outputs());
         on!(on_install_vb, |s| s.install_vb());
         on!(on_set_tray, |s, v| {
@@ -1848,8 +1863,17 @@ impl Session {
         self.background(
             move || engine.start_live(&settings),
             |s, result| {
-                s.st.borrow_mut().live_busy = false;
+                let dirty = {
+                    let mut st = s.st.borrow_mut();
+                    st.live_busy = false;
+                    std::mem::take(&mut st.live_dirty)
+                };
                 match result {
+                    Ok(()) if dirty => {
+                        // the choices changed while it started
+                        s.live_started();
+                        s.restart_live();
+                    }
                     Ok(()) => s.live_started(),
                     Err(LiveError::NoTarget) => s.toast(
                         "Live mode needs the virtual microphone: tick it in Settings > Outputs",
@@ -1866,6 +1890,110 @@ impl Session {
                 }
             },
         );
+    }
+
+    /// Starts live mode over with the current settings, when it is on.
+    fn restart_live(self: &Rc<Self>) {
+        let (live, busy) = {
+            let st = self.st.borrow();
+            (st.live, st.live_busy)
+        };
+        if busy {
+            self.st.borrow_mut().live_dirty = true;
+        } else if live {
+            self.stop_live(None);
+            self.toggle_live();
+        }
+    }
+
+    fn open_live_apps(self: &Rc<Self>) {
+        {
+            let mut st = self.st.borrow_mut();
+            st.live_app_search.clear();
+        }
+        if let Some(ui) = self.ui() {
+            let store = ui.global::<Store>();
+            store.set_live_app_search("".into());
+            store.set_dialog(10);
+        }
+        self.rebuild_live_apps();
+        self.refresh_live_apps();
+    }
+
+    /// Looks the running programs up again; the list is shown as soon as they are known.
+    fn refresh_live_apps(&self) {
+        self.background(apps::running_apps, |s, running| {
+            s.st.borrow_mut().live_apps = running;
+            s.rebuild_live_apps();
+        });
+    }
+
+    /// Fills the dialog's list: the left-out programs first, then those making sound, then the
+    /// others, narrowed by the search.
+    fn rebuild_live_apps(&self) {
+        let Some(ui) = self.ui() else { return };
+        let excluded = self.settings().live_excluded;
+        let (running, playing, search) = {
+            let st = self.st.borrow();
+            (
+                st.live_apps
+                    .iter()
+                    .map(|a| a.name.clone())
+                    .collect::<Vec<_>>(),
+                st.live_apps
+                    .iter()
+                    .filter(|a| a.playing)
+                    .map(|a| a.name.clone())
+                    .collect::<Vec<_>>(),
+                st.live_app_search.to_lowercase(),
+            )
+        };
+        let items: Vec<LiveAppItem> = apps::merge_apps(running, &playing, &excluded)
+            .into_iter()
+            .filter(|a| a.name.to_lowercase().contains(search.trim()))
+            .map(|a| LiveAppItem {
+                excluded: excluded.iter().any(|e| apps::same_app(e, &a.name)),
+                name: a.name.into(),
+                playing: a.playing,
+            })
+            .collect();
+        let store = ui.global::<Store>();
+        store.set_live_apps(model(items));
+        store.set_live_excluded_count(excluded.len() as i32);
+    }
+
+    fn toggle_live_app(self: &Rc<Self>, name: &str) {
+        self.update_settings(|x| {
+            if let Some(pos) = x.live_excluded.iter().position(|e| apps::same_app(e, name)) {
+                x.live_excluded.remove(pos);
+            } else {
+                x.live_excluded.push(name.to_string());
+            }
+        });
+        self.rebuild_live_apps();
+        self.restart_live();
+    }
+
+    /// Adds a program that is not running (or not listed) by picking its executable.
+    fn add_live_app(self: &Rc<Self>) {
+        let picked = rfd::FileDialog::new()
+            .add_filter("Program", &["exe"])
+            .pick_file();
+        let Some(name) = picked
+            .as_deref()
+            .and_then(Path::file_name)
+            .map(|n| n.to_string_lossy().to_string())
+        else {
+            return;
+        };
+        if !self
+            .settings()
+            .live_excluded
+            .iter()
+            .any(|e| apps::same_app(e, &name))
+        {
+            self.toggle_live_app(&name);
+        }
     }
 
     fn live_started(self: &Rc<Self>) {
