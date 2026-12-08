@@ -11,7 +11,7 @@ use voxpad_lib::ctx::{Ctx, Event};
 use voxpad_lib::models::{PlayingSound, Sound};
 use voxpad_lib::state::AppState;
 use voxpad_lib::ui::session::Session;
-use voxpad_lib::ui::{demo, headless, Actions, MainWindow, OutputItem, Store};
+use voxpad_lib::ui::{demo, headless, Actions, LiveAppItem, MainWindow, OutputItem, Store};
 
 const W: u32 = 1600;
 const H: u32 = 900;
@@ -91,7 +91,28 @@ fn main() {
     shot("live.png");
     store.set_live_on(false);
 
-    // 7. settings
+    // 7. the programs left out of live mode
+    let app = |name: &str, excluded: bool, playing: bool| LiveAppItem {
+        name: name.into(),
+        excluded,
+        playing,
+    };
+    store.set_live_apps(ModelRc::new(VecModel::from(vec![
+        app("Discord.exe", true, true),
+        app("Fluxer.exe", true, false),
+        app("chrome.exe", false, true),
+        app("Code.exe", false, false),
+        app("explorer.exe", false, false),
+        app("firefox.exe", false, false),
+        app("obs64.exe", false, false),
+        app("Spotify.exe", false, false),
+        app("steam.exe", false, false),
+    ])));
+    store.set_live_excluded_count(2);
+    store.set_dialog(10);
+    shot("live-programs.png");
+
+    // 8. settings
     store.set_is_windows(true);
     store.set_vb_ready(true);
     store.set_outputs(ModelRc::new(VecModel::from(vec![
