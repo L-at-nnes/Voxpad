@@ -115,12 +115,16 @@ fn activate(pid: u32) -> windows::core::Result<IAudioClient> {
     unsafe {
         let mut raw: windows::core::imp::PROPVARIANT = std::mem::zeroed();
         raw.Anonymous.Anonymous.vt = VT_BLOB.0;
-        raw.Anonymous.Anonymous.Anonymous.blob = std::mem::transmute::<BLOB, _>(BLOB {
-            cbSize: std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32,
-            pBlobData: &mut params as *mut _ as *mut u8,
-        });
+        raw.Anonymous.Anonymous.Anonymous.blob =
+            std::mem::transmute::<BLOB, windows::core::imp::BLOB>(BLOB {
+                cbSize: std::mem::size_of::<AUDIOCLIENT_ACTIVATION_PARAMS>() as u32,
+                pBlobData: &mut params as *mut _ as *mut u8,
+            });
         // never dropped: clearing it would free the parameters, which live on this stack
-        let variant = std::mem::ManuallyDrop::new(std::mem::transmute::<_, PROPVARIANT>(raw));
+        let variant = std::mem::ManuallyDrop::new(std::mem::transmute::<
+            windows::core::imp::PROPVARIANT,
+            PROPVARIANT,
+        >(raw));
 
         let (tx, rx) = channel();
         let handler = new_handler(tx);
@@ -215,7 +219,7 @@ pub fn capture(
                 } else {
                     let samples =
                         std::slice::from_raw_parts(data as *const f32, count as usize * 2);
-                    frames.extend(samples.chunks_exact(2).map(|s| [s[0], s[1]]));
+                    frames.extend(samples.as_chunks::<2>().0.iter().copied());
                 }
                 let _ = capture.ReleaseBuffer(count);
                 push(&frames);
