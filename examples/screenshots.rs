@@ -85,7 +85,13 @@ fn main() {
     session.on_event(Event::SoundPlayed(long));
     shot("playbar.png");
 
-    // 6. settings
+    // 6. live mode on: the rail button lights up and its bars follow the sound
+    store.set_live_on(true);
+    store.set_live_level(0.8);
+    shot("live.png");
+    store.set_live_on(false);
+
+    // 7. settings
     store.set_is_windows(true);
     store.set_vb_ready(true);
     store.set_outputs(ModelRc::new(VecModel::from(vec![
