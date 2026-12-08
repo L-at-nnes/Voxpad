@@ -26,6 +26,7 @@ Most soundboards are either a bloated voice-changer suite or a barebones file li
 - **Instant.** The whole app is native: a Rust audio engine and a [Slint](https://slint.dev/) interface, no web view, a small memory footprint.
 - **Global hotkeys.** Bind a sound to a key combination; it fires while you are in-game and Voxpad is minimized.
 - **Heard by others.** Route sounds to a virtual microphone (VB-Cable) so they come through in Discord, games or any voice app, while you keep monitoring on your own speakers.
+- **Live mode.** One click and everything your PC plays, a YouTube video, a game, a song, goes through the virtual microphone, no import needed.
 - **Portable.** One folder, no installer. Copy it to a USB stick and carry on.
 - **Local only.** No account, no cloud, no telemetry.
 
@@ -37,6 +38,9 @@ Most soundboards are either a bloated voice-changer suite or a barebones file li
 </p>
 <p align="center">
   <img src="docs/images/play-all.png" alt="Play all, shuffled, on the Effects tag" width="900">
+</p>
+<p align="center">
+  <img src="docs/images/live.png" alt="Live mode on: the button at the bottom of the rail is lit" width="900">
 </p>
 
 ## Download
@@ -57,6 +61,7 @@ New here? Read the [getting started guide](docs/getting-started.md).
 | **Views** | Cards, List or Album per board (albums come from the files' tags), six zoom levels. |
 | **Tags** | Tag sounds and filter any board by tag, including a live *No tag* filter. Turn a tag into its own soundboard, merge a soundboard into another one as a tag, or move a tag with its sounds to another board. |
 | **Hotkeys** | Per-sound global keybinds that work while minimized to the tray. |
+| **Live mode** | A switch at the bottom of the left rail relays the whole sound of the PC to the virtual microphone, with bars that move with the sound. Windows only. |
 | **Audio routing** | Monitor on your default device and feed one or several more at the same time (a virtual mic, a headset), loudness normalization with an adjustable strength. |
 
 The full tour is in the [usage guide](docs/usage.md).

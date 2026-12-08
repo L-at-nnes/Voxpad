@@ -74,6 +74,16 @@ The right panel has two faces.
 
 Keybinds are global and keep working while Voxpad is minimized to the tray. Click **Add keybind** in a sound's inspector, press the keys, done; the cross removes it.
 
+## Live mode
+
+Sometimes you just want to play something to your friends, a YouTube video or a game, without importing it. The **Live** button at the bottom of the left rail (Windows only) does that: while it is on, everything the PC plays goes through the virtual microphone, at the same time as it plays on your own speakers.
+
+- Click it to switch on. The bars light up and move with the sound; click again to switch off and they go grey. Live mode is always off when Voxpad starts.
+- It needs the virtual microphone ticked under **Settings → Output device** (see [getting started](getting-started.md)). If none is ticked, a message says so.
+- It records the system default output device. If you change the default device while it is on, switch it off and on again. If the device disappears, live mode stops by itself and says so.
+- Voxpad's own sounds are part of what the PC plays, so while live mode is on they reach the virtual microphone through it, at your own volume. The separate virtual-mic volume does not apply until you switch it off.
+- Everything you hear is heard by the others: notifications, system sounds and any other app too. Close what you do not want to share.
+
 ## Settings
 
 | Setting | Effect |
