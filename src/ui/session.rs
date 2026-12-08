@@ -9,6 +9,7 @@ use super::{
     Actions, AlbumItem, BoardItem, MainWindow, OutputItem, PlaybackInfo, QueueItem, SoundItem,
     SoundRow, Store, TagItem,
 };
+use crate::audio::live::LiveError;
 use crate::commands::{boards, hotkeys as hotkey_cmd, settings as settings_cmd, sounds, system};
 use crate::ctx::{Ctx, Event};
 use crate::models::{ErrorCode, Output, PlayingSound, Settings, Sound, Tab, TabViewMode};
@@ -75,6 +76,11 @@ struct State {
     /// The board whose playback bar is on screen, and whether the user just stopped it.
     bar_board: Option<u32>,
     release_bar: bool,
+    /// Live mode is relaying the PC's sound; `live_busy` while it is still being started.
+    live: bool,
+    live_busy: bool,
+    /// The smoothed loudness shown by the live button.
+    live_level: f32,
 }
 
 pub struct Session {
@@ -83,6 +89,7 @@ pub struct Session {
     st: RefCell<State>,
     player: RefCell<Player>,
     toast_timer: slint::Timer,
+    live_timer: slint::Timer,
     settings_hook: RefCell<Option<SettingsHook>>,
 }
 
@@ -189,9 +196,13 @@ impl Session {
                 shuffle_album: HashMap::new(),
                 bar_board: None,
                 release_bar: false,
+                live: false,
+                live_busy: false,
+                live_level: 0.0,
             }),
             player: RefCell::new(Player::default()),
             toast_timer: slint::Timer::default(),
+            live_timer: slint::Timer::default(),
             settings_hook: RefCell::new(None),
         });
         SESSION.with(|s| *s.borrow_mut() = Some(session.clone()));
@@ -1128,7 +1139,13 @@ impl Session {
                     x.outputs.push(name.to_string());
                 }
             });
+            // live mode follows the new choice
+            if s.st.borrow().live {
+                s.stop_live(None);
+                s.toggle_live();
+            }
         });
+        on!(on_toggle_live, |s| s.toggle_live());
         on!(on_refresh_outputs, |s| s.refresh_outputs());
         on!(on_install_vb, |s| s.install_vb());
         on!(on_set_tray, |s, v| {
@@ -1807,6 +1824,109 @@ impl Session {
                 s.refresh_settings();
             },
         );
+    }
+
+    /// Switches live mode: the PC's whole sound goes to the virtual microphone.
+    fn toggle_live(self: &Rc<Self>) {
+        let (live, busy) = {
+            let st = self.st.borrow();
+            (st.live, st.live_busy)
+        };
+        if busy {
+            return;
+        }
+        if live {
+            self.stop_live(Some("Live mode off"));
+            return;
+        }
+        let Some(engine) = self.ctx.engine().cloned() else {
+            return;
+        };
+        let settings = self.settings();
+        self.st.borrow_mut().live_busy = true;
+        // opening the devices can take a moment
+        self.background(
+            move || engine.start_live(&settings),
+            |s, result| {
+                s.st.borrow_mut().live_busy = false;
+                match result {
+                    Ok(()) => s.live_started(),
+                    Err(LiveError::NoTarget) => s.toast(
+                        "Live mode needs the virtual microphone: tick it in Settings > Outputs",
+                    ),
+                    Err(LiveError::CaptureFailed) => {
+                        s.toast("Live mode could not record the sound of the PC")
+                    }
+                    Err(LiveError::OutputFailed) => {
+                        s.toast("Live mode could not open the virtual microphone")
+                    }
+                }
+            },
+        );
+    }
+
+    fn live_started(self: &Rc<Self>) {
+        {
+            let mut st = self.st.borrow_mut();
+            st.live = true;
+            st.live_level = 0.0;
+        }
+        if let Some(ui) = self.ui() {
+            let store = ui.global::<Store>();
+            store.set_live_level(0.0);
+            store.set_live_on(true);
+        }
+        let weak = Rc::downgrade(self);
+        self.live_timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(50),
+            move || {
+                if let Some(s) = weak.upgrade() {
+                    s.tick_live();
+                }
+            },
+        );
+        self.toast("Live mode on: everything the PC plays goes to the virtual microphone");
+    }
+
+    /// Moves the bars with the sound, and ends live mode when a device went away.
+    fn tick_live(&self) {
+        let status = self.ctx.engine().and_then(|e| e.live_status());
+        match status {
+            Some((peak, true)) => {
+                let level = {
+                    let mut st = self.st.borrow_mut();
+                    // rises at once, falls gently; the root makes quiet sounds visible
+                    st.live_level = peak.sqrt().max(st.live_level * 0.8);
+                    st.live_level
+                };
+                if let Some(ui) = self.ui() {
+                    ui.global::<Store>().set_live_level(level);
+                }
+            }
+            Some((_, false)) => self.stop_live(Some("Live mode stopped: an audio device went away")),
+            None => self.stop_live(None),
+        }
+    }
+
+    fn stop_live(&self, message: Option<&str>) {
+        if let Some(engine) = self.ctx.engine() {
+            engine.stop_live();
+        }
+        self.live_timer.stop();
+        {
+            let mut st = self.st.borrow_mut();
+            st.live = false;
+            st.live_level = 0.0;
+        }
+        if let Some(ui) = self.ui() {
+            let store = ui.global::<Store>();
+            store.set_live_on(false);
+            store.set_live_level(0.0);
+        }
+        if let Some(message) = message {
+            self.toast(message);
+        }
     }
 
     fn install_vb(&self) {
