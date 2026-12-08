@@ -80,9 +80,32 @@ Sometimes you just want to play something to your friends, a YouTube video or a 
 
 - Click it to switch on. The bars light up and move with the sound; click again to switch off and they go grey. Live mode is always off when Voxpad starts.
 - It needs the virtual microphone ticked under **Settings → Output device** (see [getting started](getting-started.md)). If none is ticked, a message says so.
-- It records the system default output device. If you change the default device while it is on, switch it off and on again. If the device disappears, live mode stops by itself and says so.
+- Without any program left out, it records the system default output device. If you change the default device while it is on, switch it off and on again. If the device disappears, live mode stops by itself and says so.
 - Voxpad's own sounds are part of what the PC plays, so while live mode is on they reach the virtual microphone through it, at your own volume. The separate virtual-mic volume does not apply until you switch it off.
-- Everything you hear is heard by the others: notifications, system sounds and any other app too. Close what you do not want to share.
+- Everything you hear is heard by the others: notifications, system sounds and any other app too. Close what you do not want to share, or leave it out (below).
+
+<p align="center">
+  <img src="images/live.png" alt="Live mode on: the button at the bottom of the rail is lit" width="700">
+</p>
+
+### Leaving programs out
+
+In a call (Discord, Fluxer…) the voice of your friends is part of what the PC plays, so without care they would hear themselves back, a moment late. Leave your voice chat out of live mode:
+
+1. Right-click the **Live** button, or open **Settings → Live mode**.
+2. Tick the programs to leave out. The list holds every running program: the ones you left out come first, then those making sound right now, then the rest. Type to search, the refresh button looks again.
+3. A program that is not running, or not listed, can be added with **Add program…** by picking its `.exe`. It stays in the list until you untick it.
+
+<p align="center">
+  <img src="images/live-programs.png" alt="The programs left out of live mode" width="700">
+</p>
+
+Changes apply at once, even while live mode is on. Programs are matched by the name of their executable (`Discord.exe`), whatever its folder, and their child processes go with them. With at least one program left out, Voxpad records each program that makes sound separately and mixes them, instead of the whole device. Because of that:
+
+- Windows system sounds (notifications) are not sent.
+- A program is picked up within about a quarter of a second after it starts making sound.
+- A program is recorded wherever it plays, even on a device other than the default one.
+- It needs Windows 10 version 2004 or later; otherwise a message says so.
 
 ## Settings
 

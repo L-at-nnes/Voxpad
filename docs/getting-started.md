@@ -26,7 +26,7 @@ Voxpad can play a sound on several outputs at once: your own speakers or headset
 
 With this setup others hear only your sounds, not your voice. To send both, open the Windows sound settings, enable *Listen to this device* on your microphone and play it through `CABLE Input`.
 
-To share a video or a game instead of a sound, click **Live** at the bottom of the left rail: everything the PC plays then goes to the virtual microphone. See [live mode](usage.md#live-mode).
+To share a video or a game instead of a sound, click **Live** at the bottom of the left rail: everything the PC plays then goes to the virtual microphone. If you are in a call, right-click **Live** and tick your voice chat so your friends do not hear themselves. See [live mode](usage.md#live-mode).
 
 ## 3. Create a board and add sounds
 
@@ -43,6 +43,7 @@ Click a sound to open its inspector on the right, then **Add keybind** and press
 | Symptom | Check |
 |---|---|
 | Nobody hears the sounds | The app you talk in must use `CABLE Output` as its input device, and `CABLE Input` must be selected in Voxpad's output list. |
+| Friends hear themselves in a call with live mode on | Right-click **Live** and tick Discord, Fluxer or whichever app you talk in. |
 | Live mode says the virtual microphone is needed | Tick `CABLE Input (VB-Audio Virtual Cable)` under Settings → Output device. |
 | A hotkey does nothing in a game | Windows does not deliver keystrokes to a non-elevated app while an administrator window has focus. Run Voxpad as administrator too. |
 | Something else is wrong | Open `data/voxpad.log` and [file an issue](https://github.com/L-at-nnes/Voxpad/issues/new/choose) with its contents. |
