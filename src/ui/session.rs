@@ -1860,6 +1860,9 @@ impl Session {
                     Err(LiveError::OutputFailed) => {
                         s.toast("Live mode could not open the virtual microphone")
                     }
+                    Err(LiveError::NeedsNewerWindows) => s.toast(
+                        "Leaving programs out of live mode needs Windows 10 version 2004 or later",
+                    ),
                 }
             },
         );

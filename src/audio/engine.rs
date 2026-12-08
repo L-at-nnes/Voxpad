@@ -490,7 +490,11 @@ impl AudioEngine {
         let mut live = self.live_lock();
         // the old relay is released first: two of them would double the sound
         *live = None;
-        *live = Some(LiveRelay::start(source, targets)?);
+        *live = Some(LiveRelay::start(
+            source,
+            targets,
+            settings.live_excluded.clone(),
+        )?);
         Ok(())
     }
 

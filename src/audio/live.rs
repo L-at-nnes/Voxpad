@@ -29,25 +29,68 @@ pub enum LiveError {
     CaptureFailed,
     /// None of the chosen outputs could be opened.
     OutputFailed,
+    /// Leaving programs out needs Windows 10 version 2004 or later.
+    NeedsNewerWindows,
 }
 
 type Frame = [f32; 2];
 
-/// The audio of one target, waiting for its device.
+/// The audio of one source (the whole PC, or one program) for one target, waiting for its
+/// device.
 struct Ring {
-    frames: Mutex<VecDeque<Frame>>,
+    inner: Mutex<RingInner>,
     in_rate: u32,
+    /// The source is gone: the target forgets this ring.
+    closed: AtomicBool,
+}
+
+#[derive(Default)]
+struct RingInner {
+    frames: VecDeque<Frame>,
+    reader: Reader,
 }
 
 impl Ring {
-    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Frame>> {
-        self.frames.lock().unwrap_or_else(|e| e.into_inner())
+    fn new(in_rate: u32) -> Arc<Ring> {
+        Arc::new(Ring {
+            inner: Mutex::new(RingInner::default()),
+            in_rate,
+            closed: AtomicBool::new(false),
+        })
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, RingInner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn push(&self, frames: &[Frame]) {
-        let mut ring = self.lock();
-        ring.extend(frames.iter().copied());
-        trim(&mut ring, self.in_rate);
+        let mut inner = self.lock();
+        inner.frames.extend(frames.iter().copied());
+        trim(&mut inner.frames, self.in_rate);
+    }
+}
+
+/// What a target plays: the sum of its sources.
+type Sources = Arc<Mutex<Vec<Arc<Ring>>>>;
+
+/// One new source: a ring in every target.
+fn add_source(targets: &[Sources], in_rate: u32) -> Vec<Arc<Ring>> {
+    targets
+        .iter()
+        .map(|sources| {
+            let ring = Ring::new(in_rate);
+            sources
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .push(ring.clone());
+            ring
+        })
+        .collect()
+}
+
+fn close_source(rings: &[Arc<Ring>]) {
+    for ring in rings {
+        ring.closed.store(true, Ordering::Relaxed);
     }
 }
 
@@ -135,14 +178,25 @@ pub struct LiveRelay {
     /// The loudest sample since the level was last read, as the bits of a positive float.
     peak: Arc<AtomicU32>,
     dead: Arc<AtomicBool>,
+    /// Ends the thread that follows the programs.
+    stop: Arc<AtomicBool>,
     _streams: Vec<SyncSender<()>>,
 }
 
+impl Drop for LiveRelay {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
 impl LiveRelay {
-    /// Records `source` in loopback and plays it on each of `targets` (device and name).
+    /// Records `source` in loopback and plays it on each of `targets` (device and name). With
+    /// programs in `excluded` (executable names), records every program with sound but those,
+    /// one by one, instead of the whole device.
     pub fn start(
         source: cpal::Device,
         targets: Vec<(cpal::Device, String)>,
+        excluded: Vec<String>,
     ) -> Result<LiveRelay, LiveError> {
         if targets.is_empty() {
             return Err(LiveError::NoTarget);
@@ -157,39 +211,58 @@ impl LiveRelay {
         let peak = Arc::new(AtomicU32::new(0));
         let dead = Arc::new(AtomicBool::new(false));
         let mut streams = Vec::new();
-        let mut rings: Vec<Arc<Ring>> = Vec::new();
+        let stop = Arc::new(AtomicBool::new(false));
+        let mut sinks: Vec<Sources> = Vec::new();
         let mut names = Vec::new();
 
         for (device, name) in targets {
-            let ring = Arc::new(Ring {
-                frames: Mutex::new(VecDeque::new()),
-                in_rate,
-            });
-            let (thread_ring, thread_dead) = (ring.clone(), dead.clone());
-            let opened = run_stream(move || build_sink(&device, thread_ring, thread_dead));
+            let sources: Sources = Arc::default();
+            let (thread_sources, thread_dead) = (sources.clone(), dead.clone());
+            let opened = run_stream(move || build_sink(&device, thread_sources, thread_dead));
             match opened {
                 Some(keep) => {
                     streams.push(keep);
-                    rings.push(ring);
+                    sinks.push(sources);
                     names.push(name);
                 }
                 None => log::error!("live: could not open the output {name}"),
             }
         }
-        if rings.is_empty() {
+        if sinks.is_empty() {
             return Err(LiveError::OutputFailed);
         }
 
-        let (thread_peak, thread_dead) = (peak.clone(), dead.clone());
-        let capturing = run_stream(move || build_capture(&source, rings, thread_peak, thread_dead))
-            .ok_or(LiveError::CaptureFailed)?;
-        streams.push(capturing);
+        if excluded.is_empty() {
+            let rings = add_source(&sinks, in_rate);
+            let (thread_peak, thread_dead) = (peak.clone(), dead.clone());
+            let capturing =
+                run_stream(move || build_capture(&source, rings, thread_peak, thread_dead))
+                    .ok_or(LiveError::CaptureFailed)?;
+            streams.push(capturing);
+        } else {
+            #[cfg(windows)]
+            {
+                if !crate::audio::process_capture::supported() {
+                    return Err(LiveError::NeedsNewerWindows);
+                }
+                let (thread_peak, thread_stop) = (peak.clone(), stop.clone());
+                std::thread::spawn(move || {
+                    follow_programs(sinks, excluded, thread_peak, thread_stop)
+                });
+            }
+            #[cfg(not(windows))]
+            {
+                let _ = excluded;
+                return Err(LiveError::NeedsNewerWindows);
+            }
+        }
 
         log::info!("live: relaying the PC's sound to {names:?}");
         Ok(LiveRelay {
             targets: names,
             peak,
             dead,
+            stop,
             _streams: streams,
         })
     }
@@ -207,6 +280,73 @@ impl LiveRelay {
     /// The loudest sample (0 to 1) since the previous call.
     pub fn take_level(&self) -> f32 {
         f32::from_bits(self.peak.swap(0, Ordering::Relaxed)).min(1.0)
+    }
+}
+
+/// Records each program that makes sound, except the excluded ones, and starts or stops
+/// recording as programs come and go.
+#[cfg(windows)]
+fn follow_programs(
+    sinks: Vec<Sources>,
+    excluded: Vec<String>,
+    peak: Arc<AtomicU32>,
+    stop: Arc<AtomicBool>,
+) {
+    use crate::audio::{apps, process_capture};
+    use std::collections::HashMap;
+    use std::time::Instant;
+
+    struct Recording {
+        stop: Arc<AtomicBool>,
+        finished: Arc<AtomicBool>,
+    }
+    let mut recording: HashMap<u32, Recording> = HashMap::new();
+    // a program that could not be recorded is left alone for a while
+    let mut failed: HashMap<u32, Instant> = HashMap::new();
+
+    while !stop.load(Ordering::Relaxed) {
+        let sessions: Vec<_> = apps::sessions().into_iter().map(|(s, _)| s).collect();
+        let roots = apps::roots_to_capture(&sessions, &apps::parents(), &excluded);
+
+        recording.retain(|pid, rec| {
+            let keep = !rec.finished.load(Ordering::Relaxed) && roots.contains(pid);
+            if !keep {
+                rec.stop.store(true, Ordering::Relaxed);
+            }
+            keep
+        });
+        failed.retain(|_, at| at.elapsed() < Duration::from_secs(5));
+
+        for pid in roots {
+            if recording.contains_key(&pid) || failed.contains_key(&pid) {
+                continue;
+            }
+            let rec = Recording {
+                stop: Arc::new(AtomicBool::new(false)),
+                finished: Arc::new(AtomicBool::new(false)),
+            };
+            let rings = add_source(&sinks, process_capture::RATE);
+            let (one_stop, finished, peak) = (rec.stop.clone(), rec.finished.clone(), peak.clone());
+            std::thread::spawn(move || {
+                let result = process_capture::capture(pid, &one_stop, |frames| {
+                    let loudest = frames.iter().flatten().fold(0.0f32, |m, s| m.max(s.abs()));
+                    peak.fetch_max(loudest.to_bits(), Ordering::Relaxed);
+                    for ring in &rings {
+                        ring.push(frames);
+                    }
+                });
+                if let Err(e) = result {
+                    log::warn!("live: could not record the program {pid}: {e}");
+                }
+                close_source(&rings);
+                finished.store(true, Ordering::Relaxed);
+            });
+            recording.insert(pid, rec);
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    for rec in recording.values() {
+        rec.stop.store(true, Ordering::Relaxed);
     }
 }
 
@@ -267,7 +407,7 @@ fn build_capture(
 
 fn build_sink(
     device: &cpal::Device,
-    ring: Arc<Ring>,
+    sources: Sources,
     dead: Arc<AtomicBool>,
 ) -> Option<cpal::Stream> {
     let config = device.default_output_config().ok()?;
@@ -279,14 +419,31 @@ fn build_sink(
 
     macro_rules! build {
         ($ty:ty) => {{
-            let mut reader = Reader::default();
             let mut frames: Vec<Frame> = Vec::new();
+            let mut part: Vec<Frame> = Vec::new();
             device
                 .build_output_stream(
                     stream_config,
                     move |out: &mut [$ty], _| {
-                        frames.resize(out.len() / channels, [0.0; 2]);
-                        reader.read(&mut ring.lock(), ring.in_rate, out_rate, &mut frames);
+                        let count = out.len() / channels;
+                        frames.clear();
+                        frames.resize(count, [0.0; 2]);
+                        part.resize(count, [0.0; 2]);
+                        let mut sources = sources.lock().unwrap_or_else(|e| e.into_inner());
+                        sources.retain(|r| !r.closed.load(Ordering::Relaxed));
+                        for ring in sources.iter() {
+                            let mut guard = ring.lock();
+                            let RingInner {
+                                frames: queue,
+                                reader,
+                            } = &mut *guard;
+                            reader.read(queue, ring.in_rate, out_rate, &mut part);
+                            for (sum, p) in frames.iter_mut().zip(&part) {
+                                sum[0] += p[0];
+                                sum[1] += p[1];
+                            }
+                        }
+                        drop(sources);
                         for (slot, frame) in out.chunks_mut(channels).zip(&frames) {
                             for (i, s) in slot.iter_mut().enumerate() {
                                 let value = match (channels, i) {
@@ -371,14 +528,21 @@ mod tests {
 
     #[test]
     fn a_stalled_reader_never_builds_a_delay() {
-        let ring = Ring {
-            frames: Mutex::new(VecDeque::new()),
-            in_rate: 1000,
-        };
+        let ring = Ring::new(1000);
         for _ in 0..100 {
             ring.push(&[[0.1; 2]; 10]);
         }
-        assert!(ring.lock().len() <= frames_in(1000, MAX_MS));
+        assert!(ring.lock().frames.len() <= frames_in(1000, MAX_MS));
+    }
+
+    #[test]
+    fn a_new_source_gets_a_ring_in_every_target_and_a_closed_one_is_flagged() {
+        let targets: Vec<Sources> = vec![Arc::default(), Arc::default()];
+        let rings = add_source(&targets, 48_000);
+        assert_eq!(rings.len(), 2);
+        assert!(targets.iter().all(|t| t.lock().unwrap().len() == 1));
+        close_source(&rings);
+        assert!(targets[0].lock().unwrap()[0].closed.load(Ordering::Relaxed));
     }
 
     #[test]
