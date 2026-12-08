@@ -1904,7 +1904,9 @@ impl Session {
                     ui.global::<Store>().set_live_level(level);
                 }
             }
-            Some((_, false)) => self.stop_live(Some("Live mode stopped: an audio device went away")),
+            Some((_, false)) => {
+                self.stop_live(Some("Live mode stopped: an audio device went away"))
+            }
             None => self.stop_live(None),
         }
     }

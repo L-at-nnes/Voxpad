@@ -245,10 +245,7 @@ fn build_capture(
                         floats.extend(data.iter().map(|s| f32::from_sample(*s)));
                         frames.clear();
                         frames.extend(floats.chunks(channels.max(1)).map(to_stereo));
-                        let loudest = frames
-                            .iter()
-                            .flatten()
-                            .fold(0.0f32, |m, s| m.max(s.abs()));
+                        let loudest = frames.iter().flatten().fold(0.0f32, |m, s| m.max(s.abs()));
                         peak.fetch_max(loudest.to_bits(), Ordering::Relaxed);
                         for ring in &rings {
                             ring.push(&frames);
