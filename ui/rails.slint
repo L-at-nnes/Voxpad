@@ -142,6 +142,63 @@ component BoardButton inherits Rectangle {
 
 }
 
+// The live mode switch at the bottom of the board rail: grey while off, five bars that follow
+// the sound going to the virtual microphone while on.
+component LiveButton inherits Rectangle {
+    in property <bool> on;
+    in property <float> level;
+    callback clicked;
+
+    property <[float]> rest: [0.35, 0.65, 1.0, 0.65, 0.35];
+    property <[float]> speed: [0.011, 0.017, 0.013, 0.019, 0.015];
+    property <[float]> phase: [0.0, 1.3, 2.1, 0.7, 1.9];
+    property <length> bar-w: 4px;
+    property <length> bar-gap: 3px;
+    property <length> bar-max: 22px;
+
+    height: 66px;
+
+    Rectangle {
+        y: 0;
+        width: 48px;
+        height: 48px;
+        border-radius: root.on ? 24px : 14px;
+        border-width: 1.5px;
+        border-color: root.on ? Theme.accent : area.has-hover ? Theme.text-dim : Theme.border;
+        background: root.on ? Theme.accent-soft : area.has-hover ? Theme.surface-2 : transparent;
+        animate border-radius { duration: 180ms; easing: ease-out; }
+
+        for rest[i] in root.rest: Rectangle {
+            width: root.bar-w;
+            height: root.on
+                ? 4px + (root.bar-max - 4px) * root.level * (0.3 + 0.7 * Math.abs(Math.sin((animation-tick() / 1ms * root.speed[i] + root.phase[i]) * 1rad)))
+                : 4px + (root.bar-max - 4px) * rest * 0.55;
+            x: (parent.width - 5 * root.bar-w - 4 * root.bar-gap) / 2 + i * (root.bar-w + root.bar-gap);
+            y: (parent.height - self.height) / 2;
+            border-radius: root.bar-w / 2;
+            background: root.on ? Theme.accent : Theme.text-dim;
+            opacity: root.on ? 1 : 0.6;
+        }
+
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.clicked();
+            }
+        }
+    }
+
+    Text {
+        y: 52px;
+        width: parent.width;
+        text: "Live";
+        color: root.on ? Theme.accent : Theme.text-dim;
+        font-size: 11px * Theme.font-scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+}
+
 export component BoardRail inherits Rectangle {
     width: Theme.rail-w;
     background: Theme.surface;
@@ -229,6 +286,14 @@ export component BoardRail inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+
+        if Store.is-windows: LiveButton {
+            on: Store.live-on;
+            level: Store.live-level;
+            clicked => {
+                Actions.toggle-live();
             }
         }
     }

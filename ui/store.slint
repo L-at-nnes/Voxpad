@@ -173,6 +173,11 @@ export global Store {
     in-out property <string> dialog-aux;
     in-out property <string> cover-choice;
     in property <string> toast;
+
+    // --- live mode: the PC's sound goes to the virtual microphone; the level (0 to 1) moves the
+    // bars of the rail button
+    in property <bool> live-on;
+    in property <float> live-level;
 }
 
 export global Actions {
@@ -255,4 +260,7 @@ export global Actions {
     callback clear-stop-hotkey;
     callback open-url(string);
     callback dialog-closed;
+
+    // live mode
+    callback toggle-live;
 }
