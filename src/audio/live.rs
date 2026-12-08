@@ -147,8 +147,10 @@ impl LiveRelay {
         if targets.is_empty() {
             return Err(LiveError::NoTarget);
         }
+        // cpal only reports the mix format of an output device as an output config; opening
+        // the device as an input still records it in loopback, in that same format
         let capture = source
-            .default_input_config()
+            .default_output_config()
             .map_err(|_| LiveError::CaptureFailed)?;
         let in_rate = capture.sample_rate();
 
@@ -208,20 +210,28 @@ impl LiveRelay {
     }
 }
 
+/// A glitch (underrun) is only logged; a device that went away ends the relay.
+fn stream_failed(what: &str, error: &cpal::Error, dead: &AtomicBool) {
+    match error.kind() {
+        cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated => {
+            log::error!("live: {what} lost: {error}");
+            dead.store(true, Ordering::Relaxed);
+        }
+        _ => log::debug!("live: {what}: {error}"),
+    }
+}
+
 fn build_capture(
     source: &cpal::Device,
     rings: Vec<Arc<Ring>>,
     peak: Arc<AtomicU32>,
     dead: Arc<AtomicBool>,
 ) -> Option<cpal::Stream> {
-    let config = source.default_input_config().ok()?;
+    let config = source.default_output_config().ok()?;
     let format = config.sample_format();
     let stream_config: StreamConfig = config.into();
     let channels = stream_config.channels as usize;
-    let err_fn = move |e| {
-        log::error!("live: capture error: {e}");
-        dead.store(true, Ordering::Relaxed);
-    };
+    let err_fn = move |e: cpal::Error| stream_failed("capture", &e, &dead);
 
     macro_rules! build {
         ($ty:ty) => {{
@@ -268,10 +278,7 @@ fn build_sink(
     let out_rate = config.sample_rate();
     let stream_config: StreamConfig = config.into();
     let channels = (stream_config.channels as usize).max(1);
-    let err_fn = move |e| {
-        log::error!("live: output error: {e}");
-        dead.store(true, Ordering::Relaxed);
-    };
+    let err_fn = move |e: cpal::Error| stream_failed("output", &e, &dead);
 
     macro_rules! build {
         ($ty:ty) => {{
