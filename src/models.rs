@@ -192,6 +192,9 @@ pub struct Settings {
     pub play_all_shuffle: bool,
     /// Size of every text, in percent (100 = the base sizes).
     pub text_scale: i32,
+    /// Live mode leaves out the sound of these programs (executable names, e.g. `Discord.exe`):
+    /// the voice chat the user is in must not be sent back to the others.
+    pub live_excluded: Vec<String>,
 }
 
 impl Default for Settings {
@@ -219,6 +222,7 @@ impl Default for Settings {
             grid_zoom: 2,
             play_all_shuffle: false,
             text_scale: 100,
+            live_excluded: Vec::new(),
         }
     }
 }
