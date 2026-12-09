@@ -24,14 +24,18 @@ pub fn same_app(a: &str, b: &str) -> bool {
 /// The processes to record separately: those with a session that are not excluded, minus the
 /// ones inside the process tree of another of them (recording a process also records its
 /// children, so recording both would double their sound).
+///
+/// This app (`own`) is never recorded. It plays the relay itself: recording it would send what
+/// it plays round again and again, an echo that keeps growing.
 pub fn roots_to_capture(
     sessions: &[SessionProcess],
     parents: &HashMap<u32, u32>,
     excluded: &[String],
+    own: u32,
 ) -> Vec<u32> {
     let wanted: HashSet<u32> = sessions
         .iter()
-        .filter(|s| !excluded.iter().any(|e| same_app(e, &s.name)))
+        .filter(|s| s.pid != own && !excluded.iter().any(|e| same_app(e, &s.name)))
         .map(|s| s.pid)
         .collect();
     let mut roots: Vec<u32> = wanted
@@ -237,10 +241,18 @@ mod tests {
         }
     }
 
+    /// The pid of this app in the tests, when it is not among the processes.
+    const OWN: u32 = 999;
+
     #[test]
     fn excluded_programs_are_not_captured_whatever_the_case() {
         let sessions = [proc(1, "Discord.exe"), proc(2, "chrome.exe")];
-        let roots = roots_to_capture(&sessions, &HashMap::new(), &["discord.EXE".to_string()]);
+        let roots = roots_to_capture(
+            &sessions,
+            &HashMap::new(),
+            &["discord.EXE".to_string()],
+            OWN,
+        );
         assert_eq!(roots, vec![2]);
     }
 
@@ -253,14 +265,14 @@ mod tests {
             proc(12, "chrome.exe"),
         ];
         let parents = HashMap::from([(11, 10), (12, 11), (10, 1)]);
-        assert_eq!(roots_to_capture(&sessions, &parents, &[]), vec![10]);
+        assert_eq!(roots_to_capture(&sessions, &parents, &[], OWN), vec![10]);
     }
 
     #[test]
     fn the_child_of_an_excluded_process_is_still_captured() {
         let sessions = [proc(10, "launcher.exe"), proc(11, "game.exe")];
         let parents = HashMap::from([(11, 10)]);
-        let roots = roots_to_capture(&sessions, &parents, &["launcher.exe".to_string()]);
+        let roots = roots_to_capture(&sessions, &parents, &["launcher.exe".to_string()], OWN);
         assert_eq!(roots, vec![11]);
     }
 
@@ -268,7 +280,15 @@ mod tests {
     fn a_loop_of_parents_does_not_hang() {
         let sessions = [proc(1, "a.exe")];
         let parents = HashMap::from([(1, 2), (2, 3), (3, 2)]);
-        assert_eq!(roots_to_capture(&sessions, &parents, &[]), vec![1]);
+        assert_eq!(roots_to_capture(&sessions, &parents, &[], OWN), vec![1]);
+    }
+
+    #[test]
+    fn this_app_is_never_captured() {
+        // it plays the relay: recording it would send the sound round in a loop
+        let sessions = [proc(5, "voxpad.exe"), proc(6, "chrome.exe")];
+        let parents = HashMap::from([(5, 1), (6, 1)]);
+        assert_eq!(roots_to_capture(&sessions, &parents, &[], 5), vec![6]);
     }
 
     #[test]

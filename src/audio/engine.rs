@@ -87,8 +87,8 @@ pub struct AudioEngine {
     /// cheaper, lowers the latency and avoids the per-stream leak seen with Windows audio
     /// enhancements.
     mixers: Mutex<HashMap<String, Arc<Mixer>>>,
-    /// Live mode: while it runs, the PC's whole sound (this app's included) is relayed to the
-    /// extra outputs.
+    /// Live mode: while it runs, the PC's whole sound is relayed to the extra outputs, this
+    /// app's included unless programs are left out (this app is then left out too).
     live: Mutex<Option<LiveRelay>>,
 }
 
@@ -512,7 +512,7 @@ impl AudioEngine {
     fn live_targets(&self) -> Vec<String> {
         self.live_lock()
             .as_ref()
-            .map(|live| live.targets().to_vec())
+            .map(|live| live.own_sound_targets().to_vec())
             .unwrap_or_default()
     }
 

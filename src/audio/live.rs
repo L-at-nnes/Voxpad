@@ -174,7 +174,9 @@ fn run_stream(
 }
 
 pub struct LiveRelay {
-    targets: Vec<String>,
+    /// The outputs that get this app's sound through the relay: all of them when the whole
+    /// device is recorded, none when programs are recorded one by one (this app is left out).
+    own_sound_targets: Vec<String>,
     /// The loudest sample since the level was last read, as the bits of a positive float.
     peak: Arc<AtomicU32>,
     dead: Arc<AtomicBool>,
@@ -232,6 +234,7 @@ impl LiveRelay {
             return Err(LiveError::OutputFailed);
         }
 
+        let excluded_any = !excluded.is_empty();
         if excluded.is_empty() {
             let rings = add_source(&sinks, in_rate);
             let (thread_peak, thread_dead) = (peak.clone(), dead.clone());
@@ -259,7 +262,7 @@ impl LiveRelay {
 
         log::info!("live: relaying the PC's sound to {names:?}");
         Ok(LiveRelay {
-            targets: names,
+            own_sound_targets: if excluded_any { Vec::new() } else { names },
             peak,
             dead,
             stop,
@@ -267,9 +270,9 @@ impl LiveRelay {
         })
     }
 
-    /// The outputs being fed.
-    pub fn targets(&self) -> &[String] {
-        &self.targets
+    /// The outputs that already get this app's sound through the relay.
+    pub fn own_sound_targets(&self) -> &[String] {
+        &self.own_sound_targets
     }
 
     /// False once a device went away: the relay has to be stopped.
@@ -303,10 +306,11 @@ fn follow_programs(
     let mut recording: HashMap<u32, Recording> = HashMap::new();
     // a program that could not be recorded is left alone for a while
     let mut failed: HashMap<u32, Instant> = HashMap::new();
+    let own = std::process::id();
 
     while !stop.load(Ordering::Relaxed) {
         let sessions: Vec<_> = apps::sessions().into_iter().map(|(s, _)| s).collect();
-        let roots = apps::roots_to_capture(&sessions, &apps::parents(), &excluded);
+        let roots = apps::roots_to_capture(&sessions, &apps::parents(), &excluded, own);
 
         recording.retain(|pid, rec| {
             let keep = !rec.finished.load(Ordering::Relaxed) && roots.contains(pid);
