@@ -310,7 +310,7 @@ fn follow_programs(
 
     while !stop.load(Ordering::Relaxed) {
         let sessions: Vec<_> = apps::sessions().into_iter().map(|(s, _)| s).collect();
-        let roots = apps::roots_to_capture(&sessions, &apps::parents(), &excluded, own);
+        let roots = apps::roots_to_capture(&sessions, &apps::processes(), &excluded, own);
 
         recording.retain(|pid, rec| {
             let keep = !rec.finished.load(Ordering::Relaxed) && roots.contains(pid);
